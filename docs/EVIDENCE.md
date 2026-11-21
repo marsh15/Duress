@@ -309,3 +309,28 @@ Branch `complete/finish-20261109` from `main` `0f36abe`. macOS arm64, Python 3.1
 - `core-freeze.json`: 46/46 matched at HEAD after two application files (`cli.py`, `external/commands.py`) were re-frozen. The trust-core subset is now enforced by `tests/unit/test_core_freeze.py`.
 - Secret scan (read-only, 196 commits and the tree, regex heuristics): no real credential; test placeholders, env-var names and runtime-generated CI passwords only. Not covered: reflogs, stashes, unreachable objects, high-entropy detection, `.claude/`.
 - Not run: GitHub Actions (no push), anything against https://duress.onrender.com, any real LLM provider, `scripts/capture_demo.py`, slow experiments (`-m slow`).
+
+## Local journey revalidation — 2026-11-21/22
+
+Starting from `main` `4ae98f1`, the post-edit non-slow/non-browser gate passed
+**848 tests**, with one PostgreSQL-extra skip and 33 deselected. Separate locked
+PostgreSQL/network/staging checks passed **26 tests**, and the local Chromium suite
+passed **30 tests**. The focused isolation/CLI/core-freeze suite passed **19 tests**.
+These are separate gate counts, not a sum of unique tests.
+
+A fresh cached authored-fixture investigation completed with business verdict FAIL,
+retained three independently observed fulfilments for one order/payment, and generated
+DNA `0edb63c480dbc29b`. From an installed wheel outside the checkout and an empty home
+containing only that exported artifact, replay returned REPRODUCED in **10/10 valid
+trials** (exit 1); verification returned VERIFIED with **5/5 failing controls and 20
+zero-failure candidate trials** (exit 0). This is reproducer-specific empirical evidence,
+not universal correctness.
+
+Two earlier full gates failed the SIGINT cleanup test because the background shell's
+ignored signal disposition reached the child CLI. A minimized reproduction confirmed
+the cause. The correction is confined to the test launcher and its failure cleanup;
+all 46 pinned source hashes match. The dated report preserves both failed gates and
+the earlier overlapping replay's two inconclusive trials, alongside passing results.
+Historical measurements are unchanged. See the
+[complete commands, environment, raw records, JUnit and limitations](release/2026-11-22-local/README.md).
+No live-provider call, public operation, push, package publication or deployment occurred.

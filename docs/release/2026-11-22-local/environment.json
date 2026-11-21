@@ -1,0 +1,18 @@
+{
+  "base_commit": "4ae98f139ed59e89f3eeee5bd64997c0d2e22617",
+  "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
+  "python": "Python 3.12.12",
+  "sqlite": "3.53.4",
+  "wheel_sha256": "03938100f66154cffbc46f386c9d100c234da2e0fb8b95590518b235ad605e95",
+  "wheel_member_count": 126,
+  "core_freeze_files": 46,
+  "core_freeze_drift": [],
+  "historical_measurements_changed": false,
+  "installed_wheel_package_python_matches_checkout": true,
+  "installed_wheel_target_resources_compared": 29,
+  "installed_wheel_target_resource_mismatches": [],
+  "test_isolation_sha256": "8df640e90250583338662c8e61fb62cdab7cfa243bb692d7eb31504f3a369e31",
+  "postgresql": "psql (PostgreSQL) 14.21 (Homebrew)",
+  "psycopg": "3.3.6",
+  "playwright": "1.64.1"
+}

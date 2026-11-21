@@ -30,3 +30,22 @@ Trust core: no hash of `runner`, `oracle`, `preflight`, `replay`, `target`, `lim
 ## Human-only
 
 See the final report checklist: live provider run, authenticated public replay/verify, Render billing and credit review, fresh Alan-skill import, package-index and GitHub publication, and the Free-tier readiness measurement.
+
+## Local journey revalidation — 2026-11-21/22
+
+The scoped local-first demonstration was revalidated from `main` `4ae98f1`.
+A background-shell SIGINT disposition caused two full acceptance runs to time out in
+`test_sigint_cleanup`; an explicit ignored-SIGINT reproduction confirmed the cause.
+Only the test launcher and its failure cleanup changed: the child establishes normal
+foreground Python SIGINT handling, both inherited signal dispositions are covered, and
+failed-test cleanup uses the existing per-member kill fallback with liveness confirmation.
+No application, target, verdict or frozen source bytes changed.
+
+Post-edit results: **848 passed, 1 PostgreSQL-extra skip, 33 deselected** in the main
+gate; **26 passed** in the separate PostgreSQL/network/staging gate; **30 passed** in
+the browser suite. The installed wheel independently replayed the exported investigation
+DNA in **10/10 valid trials**, then verified the fixed candidate with **5/5 failing
+controls and 20 zero-failure candidate trials**. These remain bounded empirical claims.
+Commands, prior failures, raw records and exact scope are in the
+[dated acceptance report](release/2026-11-22-local/README.md). No push, publication or
+deployment is part of this pass; the owner-only and hosted limitations above remain.

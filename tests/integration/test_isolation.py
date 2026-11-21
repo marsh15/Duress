@@ -25,6 +25,7 @@ from duress.scenarios import event_payload
 from duress.signing import sign
 from duress.store import (
     Pidfile,
+    force_kill_members,
     group_exists,
     process_start_time,
     sweep,
@@ -81,7 +82,9 @@ async def test_spawn_orphan_leaves_no_process_and_no_write(registry, stub, tmp_p
     )
 
 
-def test_sigint_cleanup(tmp_path):
+@pytest.mark.parametrize("inherited_sigint", [signal.default_int_handler, signal.SIG_IGN],
+                         ids=["foreground", "background"])
+def test_sigint_cleanup(tmp_path, inherited_sigint):
     """SIGINT to the CLI drains the target group and removes the pidfile."""
     home = tmp_path / ".duress"
     env = os.environ.copy()
@@ -90,25 +93,33 @@ def test_sigint_cleanup(tmp_path):
     env["PYTHONPATH"] = os.pathsep.join(
         [str(REPO_ROOT / "src"), str(REPO_ROOT / "targets")]
     )
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "duress.cli",
-            "run",
-            "fixture-hang_on_shutdown",
-            "--scenario",
-            "S1",
-            "--policy",
-            "explore",
-        ],
-        cwd=str(REPO_ROOT),
-        env=env,
-        start_new_session=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+    previous_sigint = signal.signal(signal.SIGINT, inherited_sigint)
+    try:
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                # Background shells can pass SIG_IGN through exec. Restore normal
+                # foreground Python handling before testing the CLI's cancellation.
+                "import runpy, signal; "
+                "signal.signal(signal.SIGINT, signal.default_int_handler); "
+                "runpy.run_module('duress.cli', run_name='__main__')",
+                "run",
+                "fixture-hang_on_shutdown",
+                "--scenario",
+                "S1",
+                "--policy",
+                "explore",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            start_new_session=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+    finally:
+        signal.signal(signal.SIGINT, previous_sigint)
     pgid = None
     pidfile = None
     try:
@@ -135,7 +146,13 @@ def test_sigint_cleanup(tmp_path):
             process.kill()
             process.wait(timeout=5)
         if pgid is not None and group_exists(pgid):
-            os.killpg(pgid, signal.SIGKILL)
+            # Use the same per-member escalation as the supervisor on macOS.
+            force_kill_members(pgid)
+            for _ in range(250):
+                if not group_exists(pgid):
+                    break
+                time.sleep(0.02)
+            assert not group_exists(pgid), f"test target group {pgid} survived cleanup"
 
 
 @pytest.mark.asyncio

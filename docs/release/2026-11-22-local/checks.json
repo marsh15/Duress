@@ -1,0 +1,112 @@
+[
+  {
+    "name": "postgres",
+    "argv": [
+      "uv",
+      "run",
+      "--locked",
+      "--python",
+      "3.12",
+      "--extra",
+      "postgresql",
+      "pytest",
+      "-q",
+      "tests/integration/test_staging_postgres.py",
+      "tests/unit/test_external_network.py",
+      "tests/unit/test_external_staging_trial.py",
+      "--junitxml=/Users/santoshkumar/myprojects/Duress/docs/release/2026-11-22-local/postgres.xml"
+    ],
+    "cwd": "/Users/santoshkumar/myprojects/Duress",
+    "environment_overrides": {
+      "UV_PROJECT_ENVIRONMENT": "/tmp/duress-pg-20261122"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "duration_s": 42.767
+  },
+  {
+    "name": "browser",
+    "argv": [
+      "uv",
+      "run",
+      "--locked",
+      "--python",
+      "3.12",
+      "pytest",
+      "-q",
+      "tests/browser",
+      "--junitxml=/Users/santoshkumar/myprojects/Duress/docs/release/2026-11-22-local/browser.xml"
+    ],
+    "cwd": "/Users/santoshkumar/myprojects/Duress",
+    "environment_overrides": {
+      "DURESS_BROWSER_TESTS": "1",
+      "DURESS_HOME": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-browser-20261122-v6r5sfz6"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "duration_s": 183.916
+  },
+  {
+    "name": "installed-import",
+    "argv": [
+      "/tmp/duress-wheel-20261121/venv/bin/python",
+      "-c",
+      "import duress,pathlib,sys; print(duress.__file__); assert pathlib.Path(duress.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))"
+    ],
+    "cwd": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0",
+    "environment_overrides": {
+      "DURESS_HOME": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0/home"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "duration_s": 0.091
+  },
+  {
+    "name": "portable-replay",
+    "argv": [
+      "/tmp/duress-wheel-20261121/venv/bin/duress",
+      "replay",
+      "0edb63c480dbc29b",
+      "--json"
+    ],
+    "cwd": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0",
+    "environment_overrides": {
+      "DURESS_HOME": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0/home"
+    },
+    "exit_code": 1,
+    "expected_exit_code": 1,
+    "duration_s": 8.705
+  },
+  {
+    "name": "portable-verify",
+    "argv": [
+      "/tmp/duress-wheel-20261121/venv/bin/duress",
+      "verify-fix",
+      "0edb63c480dbc29b",
+      "--candidate",
+      "razorpay-fixed",
+      "--json"
+    ],
+    "cwd": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0",
+    "environment_overrides": {
+      "DURESS_HOME": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0/home"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "duration_s": 20.374
+  },
+  {
+    "name": "portable-sweep",
+    "argv": [
+      "/tmp/duress-wheel-20261121/venv/bin/duress",
+      "sweep"
+    ],
+    "cwd": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0",
+    "environment_overrides": {
+      "DURESS_HOME": "/var/folders/4_/3wf75f591xx3p6wxw2k2jjc00000gn/T/duress-portable-20261122-qbaw18e0/home"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "duration_s": 0.49
+  }
+]

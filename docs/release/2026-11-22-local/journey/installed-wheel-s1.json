@@ -1,0 +1,617 @@
+{
+  "template_id": "S1",
+  "scenario_id": "S1",
+  "params": {},
+  "result": {
+    "status": "PASS",
+    "valid": 5,
+    "fail": 0,
+    "inconclusive": 0,
+    "trials": 5,
+    "signature": null,
+    "signature_counts": {},
+    "reasons": [
+      "quota_met"
+    ],
+    "budget_exhausted": false
+  },
+  "verdicts": [
+    {
+      "status": "PASS",
+      "reasons": [
+        "pass"
+      ],
+      "signature": null,
+      "violations": [],
+      "expected_effect_misses": [],
+      "evidence_missing": [],
+      "pass_condition_failures": []
+    },
+    {
+      "status": "PASS",
+      "reasons": [
+        "pass"
+      ],
+      "signature": null,
+      "violations": [],
+      "expected_effect_misses": [],
+      "evidence_missing": [],
+      "pass_condition_failures": []
+    },
+    {
+      "status": "PASS",
+      "reasons": [
+        "pass"
+      ],
+      "signature": null,
+      "violations": [],
+      "expected_effect_misses": [],
+      "evidence_missing": [],
+      "pass_condition_failures": []
+    },
+    {
+      "status": "PASS",
+      "reasons": [
+        "pass"
+      ],
+      "signature": null,
+      "violations": [],
+      "expected_effect_misses": [],
+      "evidence_missing": [],
+      "pass_condition_failures": []
+    },
+    {
+      "status": "PASS",
+      "reasons": [
+        "pass"
+      ],
+      "signature": null,
+      "violations": [],
+      "expected_effect_misses": [],
+      "evidence_missing": [],
+      "pass_condition_failures": []
+    }
+  ],
+  "observations": [
+    {
+      "trial_id": "tcb0ff09671b2",
+      "target_id": "razorpay-fixed",
+      "scenario_id": "S1",
+      "settlement": "clean",
+      "watchdog_fired": false,
+      "harness_errors": [],
+      "instance_ok": true,
+      "baseline_ok": true,
+      "target_ready": true,
+      "snapshot": {
+        "tables": {
+          "orders": [
+            {
+              "id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "fulfilled"
+            },
+            {
+              "id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "created"
+            }
+          ],
+          "payments": [
+            {
+              "id": "pay_A1",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "captured"
+            },
+            {
+              "id": "pay_A2",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B1",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B2",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            }
+          ],
+          "fulfilments": [
+            {
+              "id": 1,
+              "order_id": "order_A",
+              "payment_id": "pay_A1",
+              "amount": 5000,
+              "created_at": "2026-11-21T18:03:17.802503+00:00"
+            }
+          ]
+        }
+      },
+      "schema_ok": true,
+      "schema_error": null,
+      "execution_deadline_exceeded": false,
+      "cancelled_attempts": 0,
+      "undispatched": 0,
+      "phase_timings": {
+        "prepare": 0.515811,
+        "readiness": 1.456389,
+        "execute": 0.170014,
+        "quiesce": 6.8e-05,
+        "drain": 0.370555,
+        "kill_confirm": 0.113314,
+        "evaluate": 0.014639
+      },
+      "attempts": [
+        {
+          "delivery_id": "d1",
+          "attempt": 1,
+          "outcome": "response",
+          "status_code": 200,
+          "body_status": "processed",
+          "body_scope": null,
+          "started_s": 0.029384999972535297,
+          "ended_s": 0.16763449998688884,
+          "error": null
+        }
+      ],
+      "stub": {
+        "calls": 1,
+        "arrivals": 0,
+        "released_by": null,
+        "release_conditions": {},
+        "stale_calls": 0,
+        "holding": 0
+      },
+      "response_semantics_mismatches": [],
+      "exit_code": 0,
+      "workdir": "/tmp/duress-wheel-20261121/home/tmp/duress-tcb0ff09671b2-9az_ctr8",
+      "started_at": "2026-11-21T18:03:15+00:00",
+      "duration_s": 2.6438593750062864
+    },
+    {
+      "trial_id": "tc5fad5f2c1a7",
+      "target_id": "razorpay-fixed",
+      "scenario_id": "S1",
+      "settlement": "clean",
+      "watchdog_fired": false,
+      "harness_errors": [],
+      "instance_ok": true,
+      "baseline_ok": true,
+      "target_ready": true,
+      "snapshot": {
+        "tables": {
+          "orders": [
+            {
+              "id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "fulfilled"
+            },
+            {
+              "id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "created"
+            }
+          ],
+          "payments": [
+            {
+              "id": "pay_A1",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "captured"
+            },
+            {
+              "id": "pay_A2",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B1",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B2",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            }
+          ],
+          "fulfilments": [
+            {
+              "id": 1,
+              "order_id": "order_A",
+              "payment_id": "pay_A1",
+              "amount": 5000,
+              "created_at": "2026-11-21T18:03:19.956966+00:00"
+            }
+          ]
+        }
+      },
+      "schema_ok": true,
+      "schema_error": null,
+      "execution_deadline_exceeded": false,
+      "cancelled_attempts": 0,
+      "undispatched": 0,
+      "phase_timings": {
+        "prepare": 0.182312,
+        "readiness": 1.348467,
+        "execute": 0.113783,
+        "quiesce": 2.1e-05,
+        "drain": 0.401298,
+        "kill_confirm": 0.142489,
+        "evaluate": 0.010417
+      },
+      "attempts": [
+        {
+          "delivery_id": "d1",
+          "attempt": 1,
+          "outcome": "response",
+          "status_code": 200,
+          "body_status": "processed",
+          "body_scope": null,
+          "started_s": 0.017328082991298288,
+          "ended_s": 0.1131417500146199,
+          "error": null
+        }
+      ],
+      "stub": {
+        "calls": 1,
+        "arrivals": 0,
+        "released_by": null,
+        "release_conditions": {},
+        "stale_calls": 0,
+        "holding": 0
+      },
+      "response_semantics_mismatches": [],
+      "exit_code": 0,
+      "workdir": "/tmp/duress-wheel-20261121/home/tmp/duress-tc5fad5f2c1a7-_iq9dpzd",
+      "started_at": "2026-11-21T18:03:18+00:00",
+      "duration_s": 2.2000718339986634
+    },
+    {
+      "trial_id": "te03e4fcd5687",
+      "target_id": "razorpay-fixed",
+      "scenario_id": "S1",
+      "settlement": "clean",
+      "watchdog_fired": false,
+      "harness_errors": [],
+      "instance_ok": true,
+      "baseline_ok": true,
+      "target_ready": true,
+      "snapshot": {
+        "tables": {
+          "orders": [
+            {
+              "id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "fulfilled"
+            },
+            {
+              "id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "created"
+            }
+          ],
+          "payments": [
+            {
+              "id": "pay_A1",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "captured"
+            },
+            {
+              "id": "pay_A2",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B1",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B2",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            }
+          ],
+          "fulfilments": [
+            {
+              "id": 1,
+              "order_id": "order_A",
+              "payment_id": "pay_A1",
+              "amount": 5000,
+              "created_at": "2026-11-21T18:03:21.871948+00:00"
+            }
+          ]
+        }
+      },
+      "schema_ok": true,
+      "schema_error": null,
+      "execution_deadline_exceeded": false,
+      "cancelled_attempts": 0,
+      "undispatched": 0,
+      "phase_timings": {
+        "prepare": 0.165402,
+        "readiness": 1.097426,
+        "execute": 0.090679,
+        "quiesce": 2.1e-05,
+        "drain": 0.300494,
+        "kill_confirm": 0.081478,
+        "evaluate": 0.007678
+      },
+      "attempts": [
+        {
+          "delivery_id": "d1",
+          "attempt": 1,
+          "outcome": "response",
+          "status_code": 200,
+          "body_status": "processed",
+          "body_scope": null,
+          "started_s": 0.010858041001483798,
+          "ended_s": 0.08998037502169609,
+          "error": null
+        }
+      ],
+      "stub": {
+        "calls": 1,
+        "arrivals": 0,
+        "released_by": null,
+        "release_conditions": {},
+        "stale_calls": 0,
+        "holding": 0
+      },
+      "response_semantics_mismatches": [],
+      "exit_code": 0,
+      "workdir": "/tmp/duress-wheel-20261121/home/tmp/duress-te03e4fcd5687-harucuj2",
+      "started_at": "2026-11-21T18:03:20+00:00",
+      "duration_s": 1.744229833013378
+    },
+    {
+      "trial_id": "t81fe29b72b06",
+      "target_id": "razorpay-fixed",
+      "scenario_id": "S1",
+      "settlement": "clean",
+      "watchdog_fired": false,
+      "harness_errors": [],
+      "instance_ok": true,
+      "baseline_ok": true,
+      "target_ready": true,
+      "snapshot": {
+        "tables": {
+          "orders": [
+            {
+              "id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "fulfilled"
+            },
+            {
+              "id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "created"
+            }
+          ],
+          "payments": [
+            {
+              "id": "pay_A1",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "captured"
+            },
+            {
+              "id": "pay_A2",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B1",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B2",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            }
+          ],
+          "fulfilments": [
+            {
+              "id": 1,
+              "order_id": "order_A",
+              "payment_id": "pay_A1",
+              "amount": 5000,
+              "created_at": "2026-11-21T18:03:23.931448+00:00"
+            }
+          ]
+        }
+      },
+      "schema_ok": true,
+      "schema_error": null,
+      "execution_deadline_exceeded": false,
+      "cancelled_attempts": 0,
+      "undispatched": 0,
+      "phase_timings": {
+        "prepare": 0.132214,
+        "readiness": 1.443757,
+        "execute": 0.08844,
+        "quiesce": 3.7e-05,
+        "drain": 0.340481,
+        "kill_confirm": 0.114831,
+        "evaluate": 0.012078
+      },
+      "attempts": [
+        {
+          "delivery_id": "d1",
+          "attempt": 1,
+          "outcome": "response",
+          "status_code": 200,
+          "body_status": "processed",
+          "body_scope": null,
+          "started_s": 0.013809166994178668,
+          "ended_s": 0.08746845801942982,
+          "error": null
+        }
+      ],
+      "stub": {
+        "calls": 1,
+        "arrivals": 0,
+        "released_by": null,
+        "release_conditions": {},
+        "stale_calls": 0,
+        "holding": 0
+      },
+      "response_semantics_mismatches": [],
+      "exit_code": 0,
+      "workdir": "/tmp/duress-wheel-20261121/home/tmp/duress-t81fe29b72b06-hckp8vey",
+      "started_at": "2026-11-21T18:03:22+00:00",
+      "duration_s": 2.1328327909868676
+    },
+    {
+      "trial_id": "tdfc987f4e096",
+      "target_id": "razorpay-fixed",
+      "scenario_id": "S1",
+      "settlement": "clean",
+      "watchdog_fired": false,
+      "harness_errors": [],
+      "instance_ok": true,
+      "baseline_ok": true,
+      "target_ready": true,
+      "snapshot": {
+        "tables": {
+          "orders": [
+            {
+              "id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "fulfilled"
+            },
+            {
+              "id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "created"
+            }
+          ],
+          "payments": [
+            {
+              "id": "pay_A1",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "captured"
+            },
+            {
+              "id": "pay_A2",
+              "order_id": "order_A",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B1",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            },
+            {
+              "id": "pay_B2",
+              "order_id": "order_B",
+              "amount": 5000,
+              "currency": "INR",
+              "status": "authorized"
+            }
+          ],
+          "fulfilments": [
+            {
+              "id": 1,
+              "order_id": "order_A",
+              "payment_id": "pay_A1",
+              "amount": 5000,
+              "created_at": "2026-11-21T18:03:25.843784+00:00"
+            }
+          ]
+        }
+      },
+      "schema_ok": true,
+      "schema_error": null,
+      "execution_deadline_exceeded": false,
+      "cancelled_attempts": 0,
+      "undispatched": 0,
+      "phase_timings": {
+        "prepare": 0.19267,
+        "readiness": 1.140081,
+        "execute": 0.109819,
+        "quiesce": 2.5e-05,
+        "drain": 0.317628,
+        "kill_confirm": 0.07923,
+        "evaluate": 0.007116
+      },
+      "attempts": [
+        {
+          "delivery_id": "d1",
+          "attempt": 1,
+          "outcome": "response",
+          "status_code": 200,
+          "body_status": "processed",
+          "body_scope": null,
+          "started_s": 0.012973083998076618,
+          "ended_s": 0.10863258398603648,
+          "error": null
+        }
+      ],
+      "stub": {
+        "calls": 1,
+        "arrivals": 0,
+        "released_by": null,
+        "release_conditions": {},
+        "stale_calls": 0,
+        "holding": 0
+      },
+      "response_semantics_mismatches": [],
+      "exit_code": 0,
+      "workdir": "/tmp/duress-wheel-20261121/home/tmp/duress-tdfc987f4e096-gnjgjs8x",
+      "started_at": "2026-11-21T18:03:24+00:00",
+      "duration_s": 1.8475766670017038
+    }
+  ]
+}
