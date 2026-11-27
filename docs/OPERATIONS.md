@@ -10,17 +10,17 @@ The public web pages are `/`, `/targets`, `/investigations`, `/investigations/{i
 
 Build with `docker build -t duress:web .`. Start with `docker run --rm -p 8000:8000 -e PORT=8000 duress:web`. The container command expands `$PORT` and binds the public service to `0.0.0.0`; trial processes still use the existing loopback-only manager.
 
-Run `scripts/smoke.sh http://127.0.0.1:8000` for read-only API and page checks. Add `--dna showcase/dna/e8007dd56adae8ae.json` to exercise the existing portable replay and verification endpoints. Those operations consume the existing operation quota. If the server has a token configured, pass it through the `DURESS_DEMO_TOKEN` environment variable; the script does not print it. Enter the same token in the web action panel when using the browser.
+Run `scripts/smoke.sh http://127.0.0.1:8000` for read-only API and page checks. Add `--dna showcase/dna/e8007dd56adae8ae.json` to exercise the existing portable replay and verification endpoints with the bundled artifact. Verification requires the artifact's ID to be present in the server's workspace. Those operations consume the existing operation quota. If the server has a token configured, pass it through the `DURESS_DEMO_TOKEN` environment variable. Enter the same token in the web action panel when using the browser.
 
 ## Browser verification
 
-Run `uv run playwright install chromium` once, then `DURESS_BROWSER_TESTS=1 uv run pytest -q tests/browser`. Tests start only a local application against a temporary runtime home. Browser tests are opt-in so ordinary environments do not silently require browser downloads. axe-core 4.10.3 is vendored under `tests/browser/vendor/` with its license, solely for test-time checks. HTMX is vendored separately with its license under the web static assets.
+Run `uv run playwright install chromium` once, then `DURESS_BROWSER_TESTS=1 uv run pytest -q tests/browser`. Tests start a local application against a temporary runtime home. The GitHub Actions `web` job enables the browser suite and checks the Docker image over loopback. Local browser tests remain opt-in. axe-core 4.10.3 is vendored under `tests/browser/vendor/` with its license, solely for test-time checks. HTMX is vendored separately with its license under the web static assets.
 
 ## Evidence and release checks
 
 `uv run python scripts/measure.py --run fast` executes a test suite and preserves raw JUnit in ignored runtime storage. With `DURESS_RECORD_MEASUREMENTS=1`, it additionally writes a uniquely named JSON/JUnit record under `docs/measurements/`. `--render` renders retained evidence and runs no tests. Use a temporary output file when reviewing generated Markdown.
 
-Before a GitHub checkpoint, inspect `git diff --check`, execute focused page/API/browser checks, and review any execution-layer diff explicitly. The final pass adds schedule persistence and safer record reads; it does not change runner, oracle, preflight, replay, invariant, reduction, or target semantics. At release, run the full fast regression suite and the container smoke workflow. Record exact observed commands and results in `docs/EVIDENCE.md`; a failed or unexecuted hosted check must remain explicitly unverified.
+Before a GitHub checkpoint, inspect `git diff --check`, execute focused page/API/browser checks, and review any execution-layer diff explicitly. The productization workflow covers the non-browser regression suite, PostgreSQL staging, Chromium, container smoke and package installation. Record exact observed release commands and results in `docs/EVIDENCE.md`. [CI workflow details](productization/CI.md)
 
 ## Render
 
@@ -59,4 +59,4 @@ Open items:
 - `docs/productization/core-freeze.json` was re-frozen to the current hashes of seven files that had drifted (`cli.py`, `orchestrator.py`, `external/{manifest,reporting,services,web}.py`, `web/__init__.py`); the runner, oracle, preflight, replay and invariant core hashes were not changed.
 - Authenticated public replay and correction verification are pending owner operation with the private token.
 
-Build published distributions from an exact clean Git export. Local `.playwright-cli/` browser-session files and `brag-output*/` video-render workspaces are excluded from Git/source-build and Docker contexts; preserve them locally instead of shipping them. Validate archive contents and checksums before uploading release assets.
+Build published distributions from an exact clean Git export. The packaging rules exclude local agent workspaces and respect repository ignore patterns when selecting wheel resources. CI checks local-workspace exclusion and compares the direct wheel with the wheel built from the source distribution. Validate archive contents and checksums before uploading release assets.

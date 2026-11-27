@@ -103,7 +103,7 @@ Caveats:
 
 - Duress cannot verify from outside that the attestation is truthful. The probe is cooperative. It establishes that the owned application attested and that the observed state stayed stable, not that no other writer exists.
 - The probe does not establish process termination. The default drain disclosure is replaced only by the attested quiescence reason.
-- The unit tests patch observation. The real PostgreSQL staging path (DSN, repeatable-read snapshots, bracketed reads, duplicate-effect FAIL, drifting-writer INCONCLUSIVE, unreachable database) is exercised by `tests/integration/test_staging_postgres.py`, which needs the `postgresql` extra and a reachable server (`DURESS_TEST_PG_ADMIN_DSN`, or libpq defaults) and otherwise skips. It runs against a fake staging application, not a deployed service.
+- The unit tests patch observation. The real PostgreSQL staging tests use a local test application and cover repeatable-read snapshots, bracketed reads, duplicate effects, writer drift and an unreachable database. Set `DURESS_TEST_PG_ADMIN_DSN` to require the `postgresql` extra, a reachable PostgreSQL server and a role with `CREATEDB`. With no explicit DSN, the tests try libpq defaults and skip if local setup is unavailable. [PostgreSQL staging tests](../../tests/integration/test_staging_postgres.py)
 
 ## Failure DNA, replay and verification
 

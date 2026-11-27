@@ -49,3 +49,36 @@ controls and 20 zero-failure candidate trials**. These remain bounded empirical 
 Commands, prior failures, raw records and exact scope are in the
 [dated acceptance report](release/2026-11-22-local/README.md). No push, publication or
 deployment is part of this pass; the owner-only and hosted limitations above remain.
+
+## Packaging and CI follow-up — 2026-11-26/27
+
+- A source build from the working checkout included `.claude/worktrees/`. The
+  wheel's forced directory mappings also included an ignored `fixtures/.env`
+  marker. The source archive now selects contributor paths explicitly, and the
+  wheel applies ignore rules to the bundled resources. A Git export with both
+  markers added produced a source archive containing all 511 tracked files plus
+  `PKG-INFO`. Its wheel matched a direct wheel build, and all 121 installed
+  package files matched the previous clean wheel byte for byte.
+- The productization workflow now runs the non-browser suite with its PostgreSQL
+  container and runs Chromium and a loopback Docker smoke check in the `web`
+  job. An explicit staging-test DSN makes PostgreSQL setup errors fail the
+  tests. Each push to `main` gets an independent run group. The standalone
+  `scripts/portability.sh` check remains manual. [CI workflow](productization/CI.md)
+- A fresh install from the source-built wheel found the bundled targets and
+  passed `duress init` and `duress doctor` outside the checkout. The read-only
+  smoke script passed against a local server in hosted mode. The local Docker
+  build reached locked dependency installation, but no image or container smoke
+  result was produced. The workspace volume had 826 MiB free at the final check.
+- The focused Python run passed 12 tests, including all four real PostgreSQL
+  staging cases and the package-resource and core-freeze checks. A probe with an
+  explicitly unreachable PostgreSQL server failed the fixture as intended.
+  `actionlint`, `uv lock --check`, and `git diff --check` passed.
+- A Chromium run on a busy local host passed 28 tests and timed out in two
+  end-to-end assertions while waiting for verification and investigation results.
+  The nine reported failures from an interrupted unit run all passed when those
+  cases ran by themselves.
+- The November 27 serial reruns passed all 30 Chromium tests and all 614 unit
+  tests. `UV_PYTHON=3.12 scripts/check_install.sh` verified bundled resources in
+  a fresh environment and returned PASS in all five fixed-reference S1 trials.
+  The full non-browser invocation was interrupted, and the updated GitHub Actions
+  workflow has yet to run on a GitHub runner.

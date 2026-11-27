@@ -7,8 +7,8 @@ on:
       - main
 
 concurrency:
-  group: productization-${{ github.ref }}
-  # A newer push to main must not cancel the run validating the previous main commit.
+  # Deduplicate PR updates and give each main push its own concurrency group.
+  group: productization-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -52,17 +52,38 @@ jobs:
         run: mkdir -p "$RUNNER_TEMP/productization-artifacts"
 
       - name: Sync locked development environment
-        run: uv sync --locked --all-groups
+        run: uv sync --locked --all-groups --extra postgresql
 
-      - name: Run complete regression suite
+      - name: Build and validate release distributions
         shell: bash
         run: |
           set -Eeuo pipefail
-          uv run --locked pytest -q \
-            --junitxml "$RUNNER_TEMP/productization-artifacts/pytest.xml"
+          source_dir="$(mktemp -d "$RUNNER_TEMP/duress-source.XXXXXXXX")"
+          git archive HEAD | tar -x -C "$source_dir"
+          mkdir -p "$source_dir/.claude/worktrees/packaging-check"
+          touch "$source_dir/.claude/worktrees/packaging-check/local-only.txt" "$source_dir/fixtures/.env"
+          uv build --out-dir "$RUNNER_TEMP/duress-dist" "$source_dir"
+          uv build --wheel --out-dir "$RUNNER_TEMP/duress-direct-wheel" "$source_dir"
+          python - "$RUNNER_TEMP" <<'PY'
+          import sys
+          import tarfile
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
 
-      - name: Build wheel and source distribution
-        run: uv build --wheel --sdist --clear --out-dir "$RUNNER_TEMP/duress-dist"
+          directory = Path(sys.argv[1])
+          source, = (directory / "duress-dist").glob("*.tar.gz")
+          wheel, = (directory / "duress-dist").glob("*.whl")
+          direct, = (directory / "duress-direct-wheel").glob("*.whl")
+          with tarfile.open(source) as archive:
+              for member in archive:
+                  if {".claude", ".env"}.intersection(PurePosixPath(member.name).parts):
+                      raise SystemExit(f"local file in source distribution: {member.name}")
+          with ZipFile(wheel) as archive, ZipFile(direct) as direct_archive:
+              expected = {entry.filename: entry.CRC for entry in archive.infolist()}
+              actual = {entry.filename: entry.CRC for entry in direct_archive.infolist()}
+              if expected != actual:
+                  raise SystemExit("wheel built from the source archive differs from the direct wheel")
+          PY
 
       - name: Clean install and check outside the source checkout
         shell: bash
@@ -89,9 +110,13 @@ jobs:
           "$venv_python" -m pip install "$wheel_requirement"
           mkdir -p "$RUNNER_TEMP/duress-installed-smoke"
           cd "$RUNNER_TEMP/duress-installed-smoke"
-          "$RUNNER_TEMP/duress-clean-venv/bin/duress" --help
-          "$RUNNER_TEMP/duress-clean-venv/bin/python" -c \
+          duress_bin="$RUNNER_TEMP/duress-clean-venv/bin/duress"
+          "$duress_bin" --help
+          "$venv_python" -c \
             'import duress, pathlib, sys; assert pathlib.Path(duress.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix))'
+          "$duress_bin" targets > targets.txt
+          grep -Fq 'razorpay-fixed' targets.txt
+          "$duress_bin" report showcase --output showcase.html
 
       - name: Clone the independent ticketing Git bundle
         shell: bash
@@ -137,6 +162,14 @@ jobs:
           docker exec "$container_name" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d duress_ticketing_test >/dev/null
           printf 'DURESS_TICKETING_DB=postgresql://postgres:%s@127.0.0.1:%s/duress_ticketing_test\n' \
             "$password" "$port" >> "$GITHUB_ENV"
+
+      - name: Run regression suite with PostgreSQL staging tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export DURESS_TEST_PG_ADMIN_DSN="$DURESS_TICKETING_DB"
+          uv run --locked --extra postgresql pytest -q -m 'not browser' \
+            --junitxml "$RUNNER_TEMP/productization-artifacts/pytest.xml"
 
       - name: Run actual ticketing acceptance controls
         shell: bash
@@ -185,3 +218,63 @@ jobs:
         if: always()
         shell: bash
         run: docker rm --force "duress-ticketing-postgres-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >/dev/null 2>&1 || true
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out Duress
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@557e51de59eb14aaaba2ed9621916900a91d50c6 # v6.6.1
+        with:
+          enable-cache: true
+
+      - name: Prepare web artifact directory
+        run: mkdir -p "$RUNNER_TEMP/duress-web-artifacts"
+
+      - name: Install browser dependencies
+        run: uv run --locked playwright install --with-deps chromium
+
+      - name: Run Chromium acceptance tests
+        env:
+          DURESS_BROWSER_TESTS: "1"
+        run: uv run --locked pytest -q tests/browser --junitxml "$RUNNER_TEMP/duress-web-artifacts/browser.xml"
+
+      - name: Smoke-test the hosted container over loopback
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker build -t duress:ci .
+          container_id="$(docker run --detach --publish 127.0.0.1::8000 --env DURESS_HOSTED=true duress:ci)"
+          cleanup() {
+            docker logs "$container_id" > "$RUNNER_TEMP/duress-web-artifacts/container.log" 2>&1 || true
+            docker rm --force "$container_id" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          base_url="http://$(docker port "$container_id" 8000/tcp)"
+          for attempt in {1..30}; do
+            if curl --fail --silent --max-time 2 --output /dev/null "$base_url/api/health"; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent --show-error --max-time 2 --output /dev/null "$base_url/api/health"
+          scripts/smoke.sh "$base_url" | tee "$RUNNER_TEMP/duress-web-artifacts/smoke.log"
+
+      - name: Upload browser and container evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/duress-web-artifacts/
+          if-no-files-found: warn
+          retention-days: 14

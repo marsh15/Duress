@@ -74,10 +74,20 @@ runs the actual `duress check --scenario concurrent-duplicate` gate. This
 selftest exercises the reusable workflow itself and uploads its JSON, JUnit,
 and Failure DNA artifacts even when the check fails.
 
-The separate `productization` job syncs the lockfile with `uv sync --locked`,
-runs the complete pytest suite, builds the wheel and source distribution,
-installs the wheel with its PostgreSQL extra in a fresh virtual environment,
-then checks the installed `duress` command from outside the source checkout.
+The `productization` job syncs the locked development environment with the
+PostgreSQL extra. It builds the source distribution from a Git export and checks
+that the source archive excludes local workspaces and that the wheel built from
+it matches a direct wheel build. It installs that wheel with the PostgreSQL
+extra in a fresh virtual environment and checks the CLI outside the checkout.
+The non-browser pytest suite runs against the job's PostgreSQL container, with
+JUnit results uploaded alongside the ticketing evidence. Supplying
+`DURESS_TEST_PG_ADMIN_DSN` makes the staging tests fail if PostgreSQL setup fails.
+
+The `web` job installs Chromium and its system dependencies, runs the existing
+Playwright suite, then builds the Docker image and runs the read-only HTTP smoke
+check against it on loopback. It uploads browser JUnit, the smoke log and the
+container log. Pull request updates supersede older runs for the same PR. Each
+push to `main` has its own run group.
 
 The standalone acceptance steps also clone `examples/ticketing.bundle` into
 `RUNNER_TEMP`. That Git bundle is produced from the standalone sibling

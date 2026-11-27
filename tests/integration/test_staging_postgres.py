@@ -1,11 +1,10 @@
 """Staging trials against a real PostgreSQL observer.
 
-The unit tests patch observation, so they never exercise the DSN, the repeatable-read
-snapshot or the bracketed reads against a live database. These do. They create and drop
-a throwaway database, and skip cleanly when psycopg or a reachable server is missing.
+The tests exercise the DSN, repeatable-read snapshots and bracketed reads against a
+live server. Each test creates and drops a throwaway database.
 
-``DURESS_TEST_PG_ADMIN_DSN`` selects the server (it needs CREATEDB); otherwise libpq
-defaults (``PG*`` variables, local socket) are tried with a short connect timeout.
+``DURESS_TEST_PG_ADMIN_DSN`` requires a working server and a role with CREATEDB.
+Without it, libpq defaults (``PG*`` variables, local socket) are tried optionally.
 """
 from __future__ import annotations
 
@@ -18,7 +17,10 @@ import pytest
 from duress.external.services import trial
 from tests.unit.staging_support import FakeStaging, load_staging
 
-psycopg = pytest.importorskip("psycopg", reason="the postgresql extra (psycopg) is not installed")
+if os.environ.get("DURESS_TEST_PG_ADMIN_DSN"):
+    import psycopg
+else:
+    psycopg = pytest.importorskip("psycopg", reason="the postgresql extra (psycopg) is not installed")
 
 
 # Real database reads cost milliseconds each (and the first pays connection setup), so the
@@ -32,31 +34,35 @@ timeout_ms = 8000
 """
 
 
-def _admin_dsn() -> str:
-    return os.environ.get("DURESS_TEST_PG_ADMIN_DSN") or "dbname=postgres"
-
-
 @pytest.fixture
 def pg_dsn(monkeypatch):
     """A fresh database with the business table, exposed to the manifest as DURESS_TEST_DB."""
     name = f"duress_it_{uuid.uuid4().hex[:12]}"
+    configured_dsn = os.environ.get("DURESS_TEST_PG_ADMIN_DSN")
+    admin_dsn = configured_dsn or "dbname=postgres"
     try:
-        admin = psycopg.connect(_admin_dsn(), autocommit=True, connect_timeout=3)
+        admin = psycopg.connect(admin_dsn, autocommit=True, connect_timeout=3)
     except psycopg.Error as exc:
-        pytest.skip(f"PostgreSQL is not reachable ({type(exc).__name__})")
-    try:
+        message = f"PostgreSQL is not reachable ({type(exc).__name__})"
+        if configured_dsn:
+            pytest.fail(message, pytrace=False)
+        pytest.skip(message)
+    with admin:
         try:
             admin.execute(f'CREATE DATABASE "{name}"')
         except psycopg.Error as exc:
-            pytest.skip(f"cannot create a throwaway database ({type(exc).__name__})")
-        dsn = psycopg.conninfo.make_conninfo(_admin_dsn(), dbname=name)
-        with psycopg.connect(dsn, autocommit=True) as connection:
-            connection.execute("CREATE TABLE effects (id serial PRIMARY KEY, entity text NOT NULL)")
-        monkeypatch.setenv("DURESS_TEST_DB", dsn)
-        yield dsn
-    finally:
-        admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
-        admin.close()
+            message = f"cannot create a throwaway database ({type(exc).__name__})"
+            if configured_dsn:
+                pytest.fail(message, pytrace=False)
+            pytest.skip(message)
+        try:
+            dsn = psycopg.conninfo.make_conninfo(admin_dsn, dbname=name)
+            with psycopg.connect(dsn, autocommit=True) as connection:
+                connection.execute("CREATE TABLE effects (id serial PRIMARY KEY, entity text NOT NULL)")
+            monkeypatch.setenv("DURESS_TEST_DB", dsn)
+            yield dsn
+        finally:
+            admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
 
 
 class PgEffects(list):
