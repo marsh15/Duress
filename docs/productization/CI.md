@@ -75,7 +75,8 @@ selftest exercises the reusable workflow itself and uploads its JSON, JUnit,
 and Failure DNA artifacts even when the check fails.
 
 The `productization` job syncs the locked development environment with the
-PostgreSQL extra. It builds the source distribution from a Git export and checks
+PostgreSQL extra and audits the lockfile for known advisories. It builds the
+source distribution from a Git export and checks
 that the source archive excludes local workspaces and that the wheel built from
 it matches a direct wheel build. It installs that wheel with the PostgreSQL
 extra in a fresh virtual environment and checks the CLI outside the checkout.
@@ -137,7 +138,7 @@ the current shell's `duress` command.
 
 ## Merge protection
 
-The workflows publish check results; they do not change repository settings.
-Repository administrators must enable branch protection or a ruleset that
-requires the `Productization regression and ticketing controls / productization`
-status check before merges are blocked by this gate.
+The release checks to require on `main` are `productization`, `web`, and
+`reusable-fixed / external-check`. These are the check names published by the
+GitHub Actions app on pull requests and pushes to `main`. Repository
+administrators manage the requirement in branch protection or a ruleset.
