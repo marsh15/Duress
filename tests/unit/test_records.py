@@ -1,4 +1,6 @@
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from types import SimpleNamespace
 import json
 
@@ -10,6 +12,7 @@ from duress.records import (
     load_operation_record, save_operation_record,
 )
 from duress.cli import app
+from duress.store import atomic_write_json
 
 
 @pytest.fixture
@@ -38,6 +41,23 @@ def test_showcase_does_not_replace_workspace_artifact(workspace):
     destination.write_text('{"marker":"workspace"}')
     ensure_showcase(workspace)
     assert json.loads(destination.read_text()) == {'marker': 'workspace'}
+
+
+def test_atomic_writers_can_replace_the_same_record_concurrently(tmp_path, monkeypatch):
+    path = tmp_path / "record.json"
+    barrier = Barrier(2)
+    replace = Path.replace
+
+    def simultaneous_replace(source, destination):
+        barrier.wait(timeout=5)
+        return replace(source, destination)
+
+    monkeypatch.setattr(Path, "replace", simultaneous_replace)
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        for result in threads.map(lambda value: atomic_write_json(path, {"value": value}), (1, 2)):
+            assert result is None
+    assert json.loads(path.read_text()) in ({"value": 1}, {"value": 2})
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_history_handles_empty_corrupt_and_recorded_data(workspace):

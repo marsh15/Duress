@@ -2,7 +2,7 @@
 
 ## Local
 
-From a checkout with Python 3.12+, run `uv sync --frozen`, then `uv run duress serve --host 127.0.0.1 --port 8000`. The default bind is loopback. `GET /api/health` reports version, hosted mode, token requirement and whether the operation gate is busy. Stop with Ctrl-C; `duress sweep` checks retained target pidfiles using the existing engine cleanup path.
+From a checkout with Python 3.12+, run `uv sync --locked`, then `uv run --locked duress serve --host 127.0.0.1 --port 8000`. The default bind is loopback. `GET /api/health` reports version, hosted mode, token requirement and whether the operation gate is busy. Stop with Ctrl-C. `duress sweep` preserves live supervisors' groups, reaps identifiable abandoned groups, and exits 3 if a live group remains unresolved.
 
 The public web pages are `/`, `/targets`, `/investigations`, `/investigations/{id}`, `/dna`, `/dna/{id}`, `/operations/{id}`, `/reductions/{id}`, `/differential`, `/differential/{id}`, and retained `/evidence/{trial_id}` snapshots. The workspace also serves `/guide`, `/design-system`, the local-only `/projects` workbench (`/api/projects/...` for its API) and `/dna/{id}/download`. API documentation is at `/docs`.
 

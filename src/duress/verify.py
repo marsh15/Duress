@@ -48,13 +48,11 @@ def candidate_size(p_hat: float) -> int | None:
 def control_decision(
     result: ScenarioResult,
     *,
+    original: FailureSignature,
     p0: float,
     required_valid: int,
 ) -> dict[str, Any]:
-    original = result.result.signature
-    same = 0
-    if original is not None:
-        same = result.result.signature_counts.get(original.key, 0)
+    same = result.result.signature_counts.get(original.key, 0)
     valid = result.result.valid
     p_hat = (same / valid) if valid else 0.0
     reason: str | None = None
@@ -213,7 +211,7 @@ async def verify_document(
         )
     )
     control_stats = control_decision(
-        control, p0=p0, required_valid=control_policy.required_valid
+        control, original=original, p0=p0, required_valid=control_policy.required_valid
     )
     if control_stats["reason"]:
         return VerifyRun(

@@ -76,13 +76,14 @@ def test_targets_table_keeps_columns_apart_for_long_variant_names():
 
 
 def _sweep_result(**groups):
-    from types import SimpleNamespace
+    from duress.store import Pidfile, SweepResult
 
-    info = SimpleNamespace(pgid=4242, instance="inst")
-    return SimpleNamespace(
+    info = Pidfile(pgid=4242, leader=4242, instance="inst", started_at="now")
+    return SweepResult(
         killed=[info] if groups.get("killed") else [],
         stale=[],
         unresolved=[info] if groups.get("unresolved") else [],
+        active=[info] if groups.get("active") else [],
     )
 
 
@@ -99,3 +100,11 @@ def test_sweep_exits_0_when_every_recorded_group_was_resolved(tmp_path, monkeypa
     monkeypatch.setattr(cli, "sweep", lambda home: _sweep_result(killed=True))
     result = CliRunner().invoke(cli.app, ["sweep"])
     assert result.exit_code == 0, result.output
+
+
+def test_sweep_reports_live_supervisors_without_failing(tmp_path, monkeypatch):
+    monkeypatch.setenv("DURESS_HOME", str(tmp_path))
+    monkeypatch.setattr(cli, "sweep", lambda home: _sweep_result(active=True))
+    result = CliRunner().invoke(cli.app, ["sweep"])
+    assert result.exit_code == 0, result.output
+    assert "active pgid=4242" in result.output

@@ -23,7 +23,16 @@ import httpx
 from ..limits import DEFAULT_LIMITS
 from ..provider_stub import free_port
 from ..runner import run_schedule
-from ..store import Pidfile, force_kill_members, group_exists, group_members, process_start_time, remove_pidfile, write_pidfile
+from ..store import (
+    Pidfile,
+    force_kill_members,
+    group_exists,
+    group_members,
+    process_start_time,
+    release_pidfile,
+    remove_pidfile,
+    write_pidfile,
+)
 from ..target import TrialConfig, TrialSupervisor, _now
 from .manifest import LoadedProject, Scenario
 
@@ -98,7 +107,7 @@ class ExternalSupervisor(TrialSupervisor):
         self.init_pgid = proc.pid
         try:
             write_pidfile(self.home, self.trial_id + "-init", Pidfile(proc.pid, proc.pid, self.trial_id,
-                          _now(), process_start_time(proc.pid)))
+                          _now(), process_start_time(proc.pid)), active=True)
             while proc.returncode is None:
                 self._check_group_limits(self.init_pgid)
                 await asyncio.sleep(.025)
@@ -144,6 +153,7 @@ class ExternalSupervisor(TrialSupervisor):
             await asyncio.sleep(.025)
         if group_exists(self.init_pgid):
             self.observation.harness_errors.append("init_group_unconfirmed")
+            release_pidfile(self.home, self.trial_id + "-init")
         else:
             remove_pidfile(self.home, self.trial_id + "-init")
 
@@ -153,7 +163,7 @@ class ExternalSupervisor(TrialSupervisor):
             stdout=self.log_handle, stderr=asyncio.subprocess.STDOUT)
         self.pgid = self.proc.pid
         write_pidfile(self.home, self.trial_id, Pidfile(self.pgid, self.proc.pid, self.trial_id,
-                      _now(), process_start_time(self.proc.pid)))
+                      _now(), process_start_time(self.proc.pid)), active=True)
         self.pidfile_written = True
         async with httpx.AsyncClient(timeout=.25, follow_redirects=False, trust_env=False) as client:
             while self.proc.returncode is None:

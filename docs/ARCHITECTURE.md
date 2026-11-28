@@ -1,39 +1,33 @@
-# Architecture
+# Duress architecture
 
-Duress is one Python application. FastAPI serves its JSON API, Jinja renders pages, HTMX refreshes record fragments, and small local JavaScript files connect forms to existing JSON endpoints. Assets are bundled; browsing requires no CDN or model provider.
+Duress is a single Python application with a Typer CLI and a FastAPI API. Jinja renders the workbench, HTMX refreshes investigation progress, and bundled JavaScript connects actions to the JSON endpoints. The CLI and API use the same execution services.
 
-## Execution boundary
+![Duress execution and evidence flow](architecture/duress-architecture.png)
 
-`services.py` owns the shared CLI/API execution path. The UI never constructs schedules, checks invariants, predicts a verdict, or launches a process. Existing replay and verification endpoints call the unchanged M2 services. Target profiles, `exec@1`, the supervisor, oracle, aggregation, preflight, DNA, replay and verification remain the trusted foundation.
+[Editable Excalidraw scene](architecture/duress-architecture.excalidraw) · [SVG export](architecture/duress-architecture.svg)
 
-## Presentation boundary
+## Entry points and execution paths
 
-`web/` contains routes, view adapters, autoescaped Jinja templates, CSS and browser interactions. `records.py` reads investigation records and saves the exact JSON responses returned by replay/verification services, with an operation id, timestamp and target context. These records support result permalinks; they do not reinterpret outcomes.
+| Path | Inputs | Execution and verdict |
+| --- | --- | --- |
+| Bundled benchmark | Target profile, seed, scenario template, optional validated model proposals | `services.py` and `orchestrator.py` build bounded schedules. The target supervisor, payment-provider stub, SQLite oracle, and payment invariant pack evaluate fresh synthetic trials. |
+| Managed external project | Approved local manifest, fixtures, scenarios, declarative invariant contract | `external/services.py` and `external/lifecycle.py` run declared initialization and serving commands in process groups. The target binds to loopback. A read-only observer reads SQLite or a fresh PostgreSQL trial schema. |
+| Authorized staging | Approved manifest, declared staging origin, PostgreSQL connection references, optional quiescence settings | The staging adapter dispatches HTTP without launching the application. A conclusive trial requires cooperative nonce-bound attestations bracketing stable reads before and after delivery. |
 
-`api_backend.install_backend_routes` owns investigation GET/POST, hypothesis/findings, reduction and differential APIs. Its shared record readers include both live investigations and the historical showcase. `api.create_app` retains operation detail and saved replay/verification results, and installs the web routes once. The web forms submit investigation, reduction, and differential requests to those existing routes. HTTP 202 creates a persisted operation; progress pages poll until its lifecycle terminates. The view keeps lifecycle and business verdict separate.
+The execution paths share the [`exec@1` dispatcher](../src/duress/runner.py), which handles delivery ordering, concurrency, attempt deadlines, and retries. The bundled and managed external paths share the process supervisor. Snapshot evaluation follows confirmed termination, including direct process-table confirmation after signalling. Force-killed descendants make an otherwise clean trial forced. Automatic and explicit sweeps preserve process groups owned by live supervisors. A staging replay checks its baseline schema fingerprint before sending business events.
 
-## Records and showcase
+Model-backed bundled investigations validate citation locations and select from registered scenarios. The model supplies hypotheses. Business verdicts come from independently observed state and deterministic evaluation. Cached and exhaustive investigations can run offline.
 
-Runtime files live below `DURESS_HOME`: `investigations/`, `dna/`, `operations/`, `reductions/`, `differentials/`, `evidence/`, and `run/`. Writes use the existing atomic JSON writer. Record ids are constrained to simple identifiers and record readers refuse symlinks.
+## Records and artifacts
 
-`showcase/investigation.json` is a presentation record assembled from the original M2 artifact and `docs/measurements/m2.json`. It carries an explicit recorded label, source references, the retained aggregate and representative observations. It does not pretend to retain a complete trial stream. Its historical verification comparison is attributed to the retained portability command output. `scripts/build_showcase.py` packages this existing evidence without running an experiment.
+The bundled workspace persists investigation, DNA, replay and verification operation, reduction, and differential records under `DURESS_HOME` or `.duress/`. It may retain a supervisor SQLite snapshot for nonpassing trials. The workbench evidence route exposes allowlisted business tables through a read-only connection. The historical showcase is assembled from archived evidence and starts no execution when browsed.
 
-Bundled DNA is copied into an empty runtime store on first workspace access so existing replay/verification endpoints can use it. Existing runtime artifacts are not replaced. The original hashed reproducer is preserved.
+External records default to `~/.local/share/duress/projects/<project>/`, with an alternate root available through `DURESS_HOME`. The store validates project IDs and record checksums. Observers retain normalized, allowlisted evidence. External operation results can be reported as JSON, JUnit XML, or saved HTML depending on the entry point.
 
-## Frontend behavior
+Failure DNA holds the versioned reproducer and observed failure signature. Bundled and external artifacts have separate schemas and compatibility checks. Replay, fix verification, and reduction use existing execution paths after preflight. Confirmed reductions retain a link to their original evidence. Investigation, reduction, and differential APIs persist job lifecycle, while the run result carries its own business outcome.
 
-Links use normal browser navigation. Investigation fragments refresh through HTMX every two seconds; reduction and differential pages poll their API records with bounded retry and visible errors. Completed pages stop polling. Replay, portable-file replay and verification submit to existing JSON routes and display service-provided outcomes. Buttons are disabled only while requests are pending; API errors are shown alongside the action. Saved result links are created after a successful API response. A missing record produces an HTML error page for browser routes and JSON 404 for API routes.
+## Deployment boundaries
 
-Reports render stored records into self-contained HTML with the same presentation components. They start no execution.
+The workbench uses a single API worker with an in-memory admission gate. The local `/projects` workbench uses registration and loopback access. Hosted mode disables external-project execution. Protected writes in the public synthetic demo use its configured token. The demo shares public evidence in an ephemeral workspace.
 
-## Deliberate limits
-
-The store is a local filesystem, not a user database. Runtime records are ephemeral on Render. The existing single-operation gate and quotas remain in the API. Multi-user access control and durable hosted storage remain separate work. M3/M4 investigation and reduction run through the shared service layer, with bounded budgets and empirical, schedule-specific claims. Hosted model inference is unverified.
-
-## Final web integration
-
-New investigation records retain the actual normalized built schedule and control level beside each parameterized scenario. Presentation never recreates historical schedules from the current registry; older records explicitly report unavailable schedule details. Hypotheses remain proposals until recorded execution outcomes establish confirmation. Authored cached responses retain their provenance label.
-
-`/evidence/{trial_id}` reads only the supervisor's retained `snapshot/app.db` copy, with read-only SQLite access and a fixed whitelist of business tables. It refuses missing/corrupt files and symlink components, exposes no arbitrary evidence path or target logs, and computes no new verdict. Passing trials normally have no retained snapshot. Trial validity and settlement remain part of the originating execution record.
-
-The shared JSON reader now handles investigation, operation, reduction, and differential retrieval consistently: constrained identifiers, object roots, valid JSON/UTF-8, and no symlink records. No execution queue, database, or separate frontend engine was added.
+[Operations guide](OPERATIONS.md) · [Backend and API contract](BACKEND_HANDOFF.md) · [External-project guide](productization/EXTERNAL_PROJECTS.md) · [Failure DNA reference](FAILURE_DNA.md)

@@ -18,7 +18,9 @@ from duress.store import (
     force_kill_members,
     group_exists,
     live_group_members,
+    process_start_time,
     probe_group_members,
+    release_pidfile,
     sweep,
     write_pidfile,
     Pidfile,
@@ -107,8 +109,6 @@ def test_sweep_keeps_the_pidfile_when_a_group_will_not_die(tmp_path, monkeypatch
     process = _spawn("import time; time.sleep(30)")
     pgid = os.getpgid(process.pid)
     try:
-        from duress.store import process_start_time
-
         write_pidfile(
             home,
             "t-stubborn",
@@ -130,3 +130,34 @@ def test_sweep_keeps_the_pidfile_when_a_group_will_not_die(tmp_path, monkeypatch
         monkeypatch.undo()
         os.killpg(pgid, signal.SIGKILL)
         process.wait(timeout=5)
+
+
+def test_sweep_spares_live_supervisor_and_reaps_released_group(tmp_path):
+    process = _spawn("import time; time.sleep(30)")
+    try:
+        path = write_pidfile(
+            tmp_path, "t-active",
+            Pidfile(process.pid, process.pid, "t-active", "now", process_start_time(process.pid)),
+            active=True,
+        )
+        result = sweep(tmp_path)
+        assert [info.instance for info in result.active] == ["t-active"]
+        assert path.exists() and group_exists(process.pid)
+
+        release_pidfile(tmp_path, "t-active")
+        result = sweep(tmp_path)
+        assert [info.instance for info in result.killed] == ["t-active"]
+        assert not path.exists()
+    finally:
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=5)
+
+
+def test_sweep_retains_group_without_a_verifiable_leader(tmp_path, monkeypatch):
+    path = write_pidfile(tmp_path, "t-orphan", Pidfile(123, 123, "t-orphan", "now", "old"))
+    monkeypatch.setattr("duress.store.group_exists", lambda pgid: True)
+    monkeypatch.setattr("duress.store.process_start_time", lambda pid: None)
+    result = sweep(tmp_path)
+    assert [info.instance for info in result.unresolved] == ["t-orphan"]
+    assert not result.killed and path.exists()

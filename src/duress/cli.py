@@ -486,18 +486,20 @@ def differential_command(
 
 @app.command("sweep")
 def sweep_command() -> None:
-    """Kill process groups recorded by earlier trials whose start time matches."""
+    """Reap abandoned trial groups whose process identity can be verified."""
     result = sweep(_workspace().home)
     for info in result.killed:
         typer.echo(f"killed pgid={info.pgid} instance={info.instance}")
     for info in result.stale:
         typer.echo(f"stale  pgid={info.pgid} instance={info.instance}")
+    for info in result.active:
+        typer.echo(f"active pgid={info.pgid} instance={info.instance} (supervisor still running)")
     for info in result.unresolved:
         typer.echo(
             f"unresolved pgid={info.pgid} instance={info.instance} "
             "(still alive; pidfile kept)"
         )
-    if not result.killed and not result.stale and not result.unresolved:
+    if not result.killed and not result.stale and not result.unresolved and not result.active:
         typer.echo("nothing to sweep")
     if result.unresolved:
         # A process group that will not die is an operational failure, not a clean sweep.

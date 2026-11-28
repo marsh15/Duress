@@ -7,6 +7,8 @@ import os
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -140,3 +142,23 @@ async def test_kill_confirm_timeout(registry, stub, tmp_path):
     supervisor.limits = supervisor.limits.with_phase("kill_confirm", 0.05)
     supervisor.pgid = os.getpgid(0)
     assert await supervisor._confirm_group_gone() is False
+
+
+@pytest.mark.asyncio
+async def test_escalation_after_leader_exit_marks_settlement_forced(registry, stub, tmp_path, monkeypatch):
+    supervisor = TrialSupervisor(config(registry, stub, tmp_path))
+    supervisor.proc = SimpleNamespace(returncode=None)
+    supervisor.pgid = 123
+
+    async def wait():
+        supervisor.proc.returncode = 0
+
+    supervisor.proc.wait = wait
+    monkeypatch.setattr(supervisor, "_signal_group", lambda signal: None)
+    monkeypatch.setattr(supervisor, "_wait_group_gone", AsyncMock(side_effect=[False, True]))
+    monkeypatch.setattr(supervisor, "_evaluate", AsyncMock())
+    monkeypatch.setattr("duress.target.force_kill_members", lambda pgid: [456])
+    await supervisor._settle()
+
+    assert supervisor.observation.settlement == "forced"
+    supervisor._evaluate.assert_awaited_once()

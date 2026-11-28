@@ -44,6 +44,7 @@ from .store import (
     group_exists,
     group_members,
     process_start_time,
+    release_pidfile,
     remove_pidfile,
     write_pidfile,
 )
@@ -338,6 +339,7 @@ class TrialSupervisor:
                 started_at=_now(),
                 start_time=process_start_time(self.proc.pid),
             ),
+            active=True,
         )
         self.pidfile_written = True
 
@@ -461,6 +463,8 @@ class TrialSupervisor:
             )
             # Keep the pidfile so the startup sweep or the next operation can
             # reap the group. State is not read.
+            if self.pidfile_written:
+                release_pidfile(self.home, self.trial_id)
             return
 
         await self._evaluate()
@@ -473,7 +477,8 @@ class TrialSupervisor:
         # A group can stay alive because killpg was refused (macOS reports EPERM
         # for some groups), so signal the remaining members directly before
         # declaring the termination unconfirmed.
-        force_kill_members(self.pgid)
+        if force_kill_members(self.pgid) and self.observation.settlement == "clean":
+            self.observation.settlement = "forced"
         remaining = max(0.0, self.limits.phase("kill_confirm") - 1.0)
         return await self._wait_group_gone(remaining)
 

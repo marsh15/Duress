@@ -16,7 +16,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
 from . import limits as limits_module
@@ -27,6 +30,56 @@ from .records import (
 )
 
 MAX_BODY_BYTES = 1_000_000
+
+
+class LimitRequestBody:
+    """Bound write request bodies before FastAPI parses them."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        too_large = JSONResponse(status_code=413, content={"detail": "body_too_large"})
+        try:
+            length = int(Headers(scope=scope).get("content-length", ""))
+        except ValueError:
+            length = 0
+        if length > MAX_BODY_BYTES:
+            await too_large(scope, receive, send)
+            return
+        if scope["method"] not in {"POST", "PUT", "PATCH", "DELETE"}:
+            await self.app(scope, receive, send)
+            return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > MAX_BODY_BYTES:
+                await too_large(scope, receive, send)
+                return
+            body.extend(chunk)
+            if not message.get("more_body"):
+                break
+
+        body_pending = True
+
+        async def receive_body():
+            nonlocal body_pending
+            if body_pending:
+                body_pending = False
+                complete = bytes(body)
+                body.clear()
+                return {"type": "http.request", "body": complete, "more_body": False}
+            return await receive()
+
+        await self.app(scope, receive_body, send)
 
 
 # --------------------------------------------------------------------------- #
@@ -120,6 +173,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         description="Put your integrations under pressure. Keep the proof.",
     )
+    app.add_middleware(LimitRequestBody)
     rate = RateLimiter(settings.per_ip_per_hour, settings.per_day, settings.clock)
     gate = OperationGate()
     # Tests and operators can inspect admission state; they still cannot bypass
@@ -150,19 +204,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if forwarded:
             return forwarded.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
-
-    @app.middleware("http")
-    async def limit_body(request: Request, call_next):
-        length = request.headers.get("content-length")
-        if length:
-            try:
-                if int(length) > MAX_BODY_BYTES:
-                    from fastapi.responses import JSONResponse
-
-                    return JSONResponse(status_code=413, content={"detail": "body_too_large"})
-            except ValueError:
-                pass
-        return await call_next(request)
 
     def begin_operation(request: Request) -> None:
         key = client_key(request)

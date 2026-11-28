@@ -198,6 +198,10 @@ class StagingSupervisor(ExternalSupervisor):
                 if not deliver:
                     # An unsettled baseline cannot be measured, so no event is sent.
                     self.observation.harness_errors.append(before_probe.reason)
+            if (deliver and self.project.expected_schema is not None
+                    and self.before.provenance.get("schema_fingerprint") != self.project.expected_schema):
+                self.observation.harness_errors.append("replay_schema_incompatible")
+                deliver = False
             if deliver:
                 self.execution = await run_schedule(self.scenario, base_url=self.base_url,
                     secret=self.secret, roles={}, limits=DEFAULT_LIMITS, request_builder=self.request,
@@ -208,7 +212,7 @@ class StagingSupervisor(ExternalSupervisor):
                 self.observation.undispatched = self.execution.undispatched
                 if self.execution.error:
                     self.observation.harness_errors.append("runner_error")
-            if probe is None:
+            if probe is None and deliver:
                 self.after = await asyncio.to_thread(reader(False))
                 self.observation.harness_errors.append("staging_quiescence_unverified")
             elif deliver:

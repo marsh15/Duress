@@ -7,8 +7,9 @@ import os
 import shutil
 import signal
 import subprocess
+import tempfile
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -27,9 +28,17 @@ def ensure_dirs(home: Path) -> None:
 
 def atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text)
-    temporary.replace(path)
+    handle = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.",
+        suffix=".tmp", delete=False,
+    )
+    temporary = Path(handle.name)
+    try:
+        with handle:
+            handle.write(text)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def atomic_write_json(path: Path, payload: Any) -> None:
@@ -226,11 +235,18 @@ class Pidfile:
     instance: str
     started_at: str
     start_time: str | None = None
+    owner_pid: int | None = None
+    owner_start_time: str | None = None
 
 
-def write_pidfile(home: Path, trial_id: str, pidfile: Pidfile) -> Path:
+def write_pidfile(
+    home: Path, trial_id: str, pidfile: Pidfile, *, active: bool = False
+) -> Path:
     ensure_dirs(home)
     path = home / "run" / f"{trial_id}.pid"
+    if active:
+        pid = os.getpid()
+        pidfile = replace(pidfile, owner_pid=pid, owner_start_time=process_start_time(pid))
     atomic_write_json(path, asdict(pidfile))
     return path
 
@@ -241,6 +257,16 @@ def remove_pidfile(home: Path, trial_id: str) -> None:
         path.unlink()
     except FileNotFoundError:
         pass
+
+
+def release_pidfile(home: Path, trial_id: str) -> None:
+    """Leave a record available to sweep after its supervisor stops managing it."""
+    path = home / "run" / f"{trial_id}.pid"
+    try:
+        info = Pidfile(**read_json(path))
+    except FileNotFoundError:
+        return
+    atomic_write_json(path, asdict(replace(info, owner_pid=None, owner_start_time=None)))
 
 
 def iter_pidfiles(home: Path) -> Iterable[Path]:
@@ -255,6 +281,23 @@ class SweepResult:
     killed: list[Pidfile]
     stale: list[Pidfile]
     unresolved: list[Pidfile] = field(default_factory=list)
+    active: list[Pidfile] = field(default_factory=list)
+
+
+def _has_live_owner(info: Pidfile) -> bool:
+    pid = info.owner_pid
+    if type(pid) is not int or pid <= 0:
+        return False
+    start_time = process_start_time(pid)
+    if start_time is not None and info.owner_start_time is not None:
+        return start_time == info.owner_start_time
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
 
 
 def _wait_group_gone(pgid: int, timeout_s: float) -> bool:
@@ -267,16 +310,15 @@ def _wait_group_gone(pgid: int, timeout_s: float) -> bool:
 
 
 def sweep(home: Path, *, timeout_s: float = 5.0) -> SweepResult:
-    """Kill groups whose recorded start time still matches; drop stale records.
+    """Reap abandoned groups whose recorded start time still matches.
 
-    A pidfile whose leader start time no longer matches is never killed: the pid
-    may have been reused by an unrelated process. A pidfile whose group is still
-    alive after escalation is kept, so a later sweep retries instead of
-    pretending the leak was cleaned up.
+    Leave active supervisors alone. Discard a known reused leader's record.
+    Keep records for groups that are still alive and could not be reaped safely.
     """
     killed: list[Pidfile] = []
     stale: list[Pidfile] = []
     unresolved: list[Pidfile] = []
+    active: list[Pidfile] = []
     for path in list(iter_pidfiles(home)):
         try:
             payload = read_json(path)
@@ -284,11 +326,17 @@ def sweep(home: Path, *, timeout_s: float = 5.0) -> SweepResult:
         except (OSError, TypeError, ValueError):
             path.unlink(missing_ok=True)
             continue
+        if _has_live_owner(info):
+            active.append(info)
+            continue
         if not group_exists(info.pgid):
             path.unlink(missing_ok=True)
             continue
         current = process_start_time(info.leader)
-        if info.start_time is None or current != info.start_time:
+        if info.start_time is None or current is None:
+            unresolved.append(info)
+            continue
+        if current != info.start_time:
             stale.append(info)
             path.unlink(missing_ok=True)
             continue
@@ -312,7 +360,7 @@ def sweep(home: Path, *, timeout_s: float = 5.0) -> SweepResult:
             path.unlink(missing_ok=True)
         else:
             unresolved.append(info)
-    return SweepResult(killed=killed, stale=stale, unresolved=unresolved)
+    return SweepResult(killed=killed, stale=stale, unresolved=unresolved, active=active)
 
 
 def copy_evidence(source: Path, home: Path, trial_id: str) -> Path:

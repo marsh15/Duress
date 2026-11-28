@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import secrets
-import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -69,48 +68,62 @@ async def await_quiescence(project: LoadedProject, read_state: Callable[[], Snap
         return QuiescenceOutcome(False, "staging_quiescence_unverified")
     url = project.manifest.target.base_url.rstrip("/") + probe.path
     interval = probe.interval_ms / 1000
-    deadline = time.monotonic() + probe.timeout_ms / 1000
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + probe.timeout_ms / 1000
+    budget = asyncio.timeout_at(deadline)
     counts = {"attestations": 0, "reads": 0, "stable": 0}
     reason = "quiescence_timeout"
     previous: str | None = None
     last_snapshot: Snapshot | None = None
-    async with httpx.AsyncClient(transport=transport(project), follow_redirects=False,
-                                 trust_env=False, timeout=httpx.Timeout(min(2.0, probe.timeout_ms / 1000))) as client:
-        while time.monotonic() < deadline:
-            ok, why = await _attest(client, url, headers)
-            if ok:
+    try:
+        async with budget, httpx.AsyncClient(
+            transport=transport(project), follow_redirects=False, trust_env=False,
+            timeout=httpx.Timeout(min(2.0, probe.timeout_ms / 1000)),
+        ) as client:
+            while True:
+                ok, why = await _attest(client, url, headers)
+                if ok:
+                    counts["attestations"] += 1
+                else:
+                    if why == "quiescence_probe_unavailable":
+                        return QuiescenceOutcome(False, why, evidence=_evidence(probe, counts, why))
+                    reason, previous = why, None
+                    await asyncio.sleep(interval)
+                    continue
+                snapshot = await asyncio.to_thread(read_state)
+                counts["reads"] += 1
+                if not (snapshot.available and snapshot.valid):
+                    reason, previous = "quiescence_state_unavailable", None
+                    await asyncio.sleep(interval)
+                    continue
+                # The read is only trusted when the attestation holds on both sides of it.
+                ok, why = await _attest(client, url, headers)
+                if not ok:
+                    reason, previous = why, None
+                    await asyncio.sleep(interval)
+                    continue
                 counts["attestations"] += 1
-            else:
-                if why == "quiescence_probe_unavailable":
-                    return QuiescenceOutcome(False, why, evidence=_evidence(probe, counts, why))
-                reason, previous = why, None
+                current = canonical_sha256({
+                    "entities": snapshot.entities,
+                    "schema_fingerprint": snapshot.provenance.get("schema_fingerprint"),
+                })
+                if current == previous:
+                    counts["stable"] += 1
+                else:
+                    counts["stable"] = 1
+                    previous = current
+                    last_snapshot = snapshot
+                    reason = "quiescence_state_unstable"
+                if counts["stable"] >= probe.stable_reads:
+                    if loop.time() >= deadline:
+                        reason = "quiescence_timeout"
+                        break
+                    return QuiescenceOutcome(True, None, snapshot,
+                                             _evidence(probe, counts, "established"))
                 await asyncio.sleep(interval)
-                continue
-            snapshot = await asyncio.to_thread(read_state)
-            counts["reads"] += 1
-            if not (snapshot.available and snapshot.valid):
-                reason, previous = "quiescence_state_unavailable", None
-                await asyncio.sleep(interval)
-                continue
-            # The read is only trusted when the attestation holds on both sides of it.
-            ok, why = await _attest(client, url, headers)
-            if not ok:
-                reason, previous = why, None
-                await asyncio.sleep(interval)
-                continue
-            counts["attestations"] += 1
-            current = canonical_sha256(snapshot.entities)
-            if current == previous:
-                counts["stable"] += 1
-            else:
-                counts["stable"] = 1
-                previous = current
-                last_snapshot = snapshot
-                reason = "quiescence_state_unstable"
-            if counts["stable"] >= probe.stable_reads:
-                return QuiescenceOutcome(True, None, snapshot,
-                                         _evidence(probe, counts, "established"))
-            await asyncio.sleep(interval)
+    except TimeoutError:
+        if not budget.expired():
+            raise
     return QuiescenceOutcome(False, reason, last_snapshot, _evidence(probe, counts, reason))
 
 
