@@ -876,7 +876,7 @@ def template_explanation(results: Sequence[ScenarioResult]) -> str:
         else:
             inconclusive += 1
     lines.append(
-        f"{passed} scenarios passed, {inconclusive} inconclusive, "
-        f"{len(results) - passed - inconclusive} failed of {len(results)} run."
+        f"Of {len(results)} scenarios run, {passed} passed, {inconclusive} inconclusive "
+        f"and {len(results) - passed - inconclusive} failed."
     )
     return "\n".join(lines)

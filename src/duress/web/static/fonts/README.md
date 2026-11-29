@@ -1,1 +1,3 @@
 Geist Sans and Geist Mono variable WOFF2, from the official vercel/geist-font distribution (npm geist 1.8.2). Copyright and SIL Open Font License: LICENSE.txt. Self-hosted; no runtime CDN requests. Full upstream character coverage retained.
+
+Barlow Semi Condensed Medium, SemiBold and Bold WOFF2, from google/fonts (ofl/barlowsemicondensed, main branch, fetched 2026-11-29), subset to Latin, Latin-1, general punctuation, arrows and currency with fonttools pyftsubset. Copyright 2017 The Barlow Project Authors; SIL Open Font License: BarlowSemiCondensed-OFL.txt. Self-hosted; no runtime CDN requests.

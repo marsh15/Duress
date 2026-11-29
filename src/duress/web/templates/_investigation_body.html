@@ -1,14 +1,16 @@
 {% from "_evidence_ui.html" import schedule_view, attempt_view %}
-<section class="status-band status-band--{{ view.status|lower|replace('_', '-') }}" aria-labelledby="progress-title">
+{% set verdict = (view.verdict or '')|lower %}
+<section class="status-band status-band--{{ view.status|lower|replace('_', '-') }}{% if verdict and view.status|lower == 'completed' %} verdict--{{ verdict }}{% endif %}" aria-labelledby="progress-title">
   <div class="status-copy" role="status" aria-live="polite">
-    <span class="status-glyph" aria-hidden="true">{% if view.status|lower == 'completed' %}✓{% elif view.status|lower in ['error', 'failed'] %}!{% else %}<span class="spinner"></span>{% endif %}</span>
+    <span class="status-glyph" aria-hidden="true">{% if view.status|lower in ['error', 'failed'] or (view.status|lower == 'completed' and verdict == 'fail') %}!{% elif view.status|lower == 'completed' and verdict == 'inconclusive' %}?{% elif view.status|lower == 'completed' %}✓{% else %}<span class="spinner"></span>{% endif %}</span>
     <div>
+      {% if verdict and view.status|lower == 'completed' %}<p class="verdict-headline"><strong class="verdict-plate">{{ view.verdict }}</strong>{% if view.trials %}<span>{{ view.trial_counts.fail }} of {{ view.trials|length }} retained trials failed</span>{% endif %}</p>{% endif %}
       <h2 id="progress-title">Lifecycle · {{ view.status|replace('_', ' ')|title }}</h2>
       <p>{% if view.phase %}Current phase · {{ view.phase|replace('_', ' ')|title }}{% elif view.status|lower in ['queued', 'running'] %}Waiting for the first progress event{% else %}No current execution phase was recorded{% endif %}</p>
     </div>
   </div>
   <div class="status-meta">
-    <span><b>Business verdict</b>{% if view.verdict %}<strong class="state-chip business-verdict state-{{ view.verdict|lower }}">{{ view.verdict }}</strong>{% else %}Unresolved{% endif %}</span>
+    {% if not (verdict and view.status|lower == 'completed') %}<span><b>Business verdict</b>{% if view.verdict %}<strong class="state-chip business-verdict state-{{ view.verdict|lower }}">{{ view.verdict }}</strong>{% else %}Unresolved{% endif %}</span>{% endif %}
     <span><b>Requested mode</b>{{ view.mode_requested|default('not recorded') }}</span>
     <span><b>Effective mode</b>{{ view.mode_effective|default('pending') or 'pending' }}</span>
     {% if view.created_at %}<span><b>Created</b>{{ view.created_at }}</span>{% endif %}
@@ -27,12 +29,12 @@
 <aside class="notice notice-cyan"><strong>Mode fallback · {{ view.fallback_reason|replace('_', ' ') }}</strong><span>{{ view.fallback_detail|default('') or 'The effective mode is shown above.' }}</span></aside>
 {% endif %}
 {% if view.explanation %}
-<section class="explanation-band" aria-label="Investigation explanation"><p>{{ view.explanation }}</p></section>
+<section class="explanation-band" aria-label="Investigation explanation"><p>{% for part in (view.explanation or '').split(',') %}{{ part }}{% if not loop.last %},<wbr>{% endif %}{% endfor %}</p></section>
 {% endif %}
 
 <section class="content-section" aria-labelledby="findings-title">
   <div class="section-heading compact-heading">
-    <div><p class="eyebrow">Observed failures</p><h2 id="findings-title">Findings</h2></div>
+    <div><h2 id="findings-title">Findings</h2></div>
     <span class="section-count">{{ view.findings|length }} recorded findings</span>
   </div>
   {% if view.findings %}
@@ -40,7 +42,6 @@
     {% for finding in view.findings %}
     {% set signature = finding.signature|default({}) %}
     <article class="hypothesis-row">
-      <div class="hypothesis-index"><span>{{ "%02d"|format(loop.index) }}</span></div>
       <div class="hypothesis-main">
         <div class="hypothesis-title-row">
           <div><p class="hypothesis-id">Observed in {{ finding.scenario_id|default('scenario not recorded') }}</p><h3>{{ signature.check|default('Failure signature not recorded') }}{% if signature.kind %} · {{ signature.kind }}{% endif %}</h3></div>
@@ -68,7 +69,7 @@
 {% set bundle = view.record.bundle|default({}) %}
 {% if model or bundle %}
 <section class="content-section" aria-labelledby="provenance-title">
-  <div class="section-heading compact-heading"><div><p class="eyebrow">Evidence provenance</p><h2 id="provenance-title">How this run formed its hypotheses</h2></div></div>
+  <div class="section-heading compact-heading"><div><h2 id="provenance-title">How this run formed its hypotheses</h2><p class="section-note">Evidence provenance</p></div></div>
   <dl class="status-list">
     <div><dt>Requested mode</dt><dd>{{ view.mode_requested|default('not recorded') }}</dd></div>
     <div><dt>Effective mode</dt><dd>{{ view.mode_effective|default('pending') or 'pending' }}</dd></div>
@@ -86,7 +87,7 @@
 
 {% if view.recorded_summary %}
 <section class="recorded-aggregate" aria-labelledby="aggregate-title">
-  <div><p class="eyebrow">Recorded aggregate</p><h2 id="aggregate-title">Characterization summary</h2></div>
+  <div><h2 id="aggregate-title">Characterization summary</h2><p class="section-note">Recorded aggregate</p></div>
   <div class="aggregate-values">
     {% if view.recorded_summary.valid is defined %}<p><strong>{{ view.recorded_summary.valid }}</strong><span>valid trials</span></p>{% endif %}
     {% if view.recorded_summary.fail is defined %}<p><strong>{{ view.recorded_summary.fail }}</strong><span>failures</span></p>{% endif %}
@@ -96,7 +97,6 @@
 </section>
 {% elif view.scenarios or view.trials or view.hypotheses %}
 <section class="metric-row" aria-label="Recorded detail rows">
-  <div class="metric"><span>Scenario rows</span><strong>{{ view.scenario_count }}</strong></div>
   <div class="metric"><span>Individual trial rows</span><strong>{{ view.trials|length }}</strong></div>
   <div class="metric metric-fail"><span>Fail rows</span><strong>{{ view.trial_counts.fail }}</strong></div>
   <div class="metric metric-confirm"><span>Confirmed hypotheses</span><strong>{{ view.confirmed_count }}</strong></div>
@@ -105,7 +105,7 @@
 
 {% if view.trial_cap is not none or view.duration_s is not none or view.budget_exhausted or view.scenario_count %}
 <section class="content-section" aria-labelledby="run-budget-title">
-  <div class="section-heading compact-heading"><div><p class="eyebrow">Execution budget</p><h2 id="run-budget-title">Run progress</h2></div>{% if view.budget_exhausted %}<span class="state-chip state-inconclusive">Budget exhausted</span>{% endif %}</div>
+  <div class="section-heading compact-heading"><div><h2 id="run-budget-title">Run progress</h2></div>{% if view.budget_exhausted %}<span class="state-chip state-inconclusive">Budget exhausted</span>{% endif %}</div>
   <div class="metric-row" aria-label="Selected scenario lifecycle counts">
     <div class="metric"><span>Selected scenarios</span><strong>{{ view.scenario_count }}</strong></div>
     <div class="metric"><span>Completed</span><strong>{{ view.scenarios_completed|default(0) }}</strong></div>
@@ -126,7 +126,7 @@
 
 {% if view.comparison %}
 <section class="historical-comparison" aria-labelledby="historical-comparison-title">
-  <div class="comparison-heading"><div><p class="eyebrow">Historical M2 portability check</p><h2 id="historical-comparison-title">Recorded verify-fix comparison</h2></div><span class="state-chip state-verified">{{ view.comparison.outcome|default('recorded') }}</span></div>
+  <div class="comparison-heading"><div><h2 id="historical-comparison-title">Recorded verify-fix comparison</h2><p class="section-note">Historical M2 portability check</p></div><span class="state-chip state-verified">{{ view.comparison.outcome|default('recorded') }}</span></div>
   <div class="historical-counts">
     <div><span>Vulnerable control</span><strong>{{ view.comparison.control_same_signature_failures|default('—') }} / {{ view.comparison.control_valid|default('—') }}</strong><small>same-signature failures / valid</small></div>
     <div><span>{{ view.comparison.candidate_target|default('Candidate') }}</span><strong>{{ view.comparison.candidate_valid|default('—') }}</strong><small>valid candidate trials</small></div>
@@ -141,7 +141,7 @@
 {% set baseline = state.baseline|default({}) %}
 {% set observed = state.observed|default({}) %}
 <section class="content-section business-state-section" aria-labelledby="business-state-title">
-  <div class="section-heading compact-heading"><div><p class="eyebrow">Retained SQLite snapshot</p><h2 id="business-state-title">Business state</h2></div><span class="section-count">{{ state.trial_id|default('representative trial') }}</span></div>
+  <div class="section-heading compact-heading"><div><h2 id="business-state-title">Business state</h2><p class="section-note">Retained SQLite snapshot</p></div><span class="section-count">{{ state.trial_id|default('representative trial') }}</span></div>
   <p class="section-intro">{{ state.note|default('Read-only snapshot supplied with the recorded evidence.') }}</p>
   <div class="business-state-grid">
     <section aria-labelledby="orders-state-title">
@@ -183,7 +183,7 @@
 <div class="investigation-columns">
   <section class="content-section scenario-section" aria-labelledby="scenarios-title">
     <div class="section-heading compact-heading">
-      <div><p class="eyebrow">Execution</p><h2 id="scenarios-title">Scenario results</h2></div>
+      <div><h2 id="scenarios-title">Scenario results</h2></div>
       <span class="section-count">{% if view.scenario_count %}{{ view.scenario_count }} detail rows{% else %}No detail rows retained{% endif %}</span>
     </div>
     {% if view.scenarios %}
@@ -253,7 +253,7 @@
 
   <section class="content-section activity-section" aria-labelledby="activity-title">
     <div class="section-heading compact-heading">
-      <div><p class="eyebrow">Progress log</p><h2 id="activity-title">Investigation trail</h2></div>
+      <div><h2 id="activity-title">Investigation trail</h2></div>
       <span class="section-count">{{ view.events|length }} events</span>
     </div>
     {% if view.events %}
@@ -275,7 +275,7 @@
 
 <section class="content-section hypothesis-section" aria-labelledby="hypotheses-title">
   <div class="section-heading compact-heading">
-    <div><p class="eyebrow">Model review</p><h2 id="hypotheses-title">Hypotheses</h2></div>
+    <div><h2 id="hypotheses-title">Hypotheses</h2></div>
       <span class="section-count">{% if view.hypotheses %}{{ view.confirmed_count }} confirmed · {{ view.hypotheses|length }} recorded{% else %}No hypotheses in this record{% endif %}</span>
   </div>
   {% if view.hypotheses %}
@@ -283,7 +283,6 @@
     {% for hypothesis in view.hypotheses %}
     {% set outcome = hypothesis.outcome|default('pending')|string %}
     <article class="hypothesis-row{% if outcome|lower == 'confirmed' %} hypothesis-confirmed{% endif %}">
-      <div class="hypothesis-index"><span>{{ "%02d"|format(loop.index) }}</span></div>
       <div class="hypothesis-main">
         <div class="hypothesis-title-row">
           <div><p class="hypothesis-id">Hypothesis {{ hypothesis.id|default(loop.index) }}{% if hypothesis.usable is defined %} · {% if hypothesis.usable %}usable for execution{% else %}rejected from execution{% endif %}{% endif %}</p><h3>{% if hypothesis.title %}{{ hypothesis.title }} · {% endif %}{{ hypothesis.mechanism|default('Mechanism not provided') }}</h3></div>
@@ -327,19 +326,22 @@
 {% if view.trials %}
 <section class="content-section trial-section" aria-labelledby="trial-title">
   <div class="section-heading compact-heading">
-    <div><p class="eyebrow">Observed behavior</p><h2 id="trial-title">Trial timeline</h2></div>
+    <div><h2 id="trial-title">Trial timeline</h2></div>
     <div class="trial-legend"><span class="legend-dot legend-pass"></span>Pass <span class="legend-dot legend-fail"></span>Fail <span class="legend-dot legend-inconclusive"></span>Inconclusive</div>
   </div>
-  <ol class="trial-list">
+  {% set durations = view.trials|selectattr('duration_s', 'number')|map(attribute='duration_s')|list %}{% set longest = durations|max if durations else 0 %}
+  <ol class="trial-list trial-timetable">
+    {% if longest %}<li class="trial-axis" aria-hidden="true"><span>Trial · scenario</span><span>Settlement</span><span class="trial-axis-scale"><span>0 s</span><span>{{ (longest / 2)|round(2) }} s</span><span>{{ longest|round(2) }} s</span></span><span>Verdict</span></li>{% endif %}
     {% for trial in view.trials %}
     <li class="trial-entry trial-{{ trial.status|default('recorded')|lower }}">
       <span class="trial-status-mark" aria-hidden="true">{% if trial.status|default('') == 'FAIL' %}!{% elif trial.status|default('') == 'PASS' %}✓{% else %}·{% endif %}</span>
       <div class="trial-detail"><div><strong>{{ trial.trial_id|default('Trial ' ~ loop.index) }}</strong><span>{{ trial.scenario_id|default('Scenario') }}</span></div>
         {% if trial.signature %}<p class="trial-signature">{{ trial.signature.check|default('') }} · {{ trial.signature.kind|default('') }}{% if trial.signature.roles %} · {{ trial.signature.roles|join(', ') }}{% endif %}</p>{% endif %}
         {% if trial.reasons %}<p class="trial-reason">{{ trial.reasons|join(' · ') }}</p>{% endif %}
-        {% if trial.settlement or trial.released_by or trial.duration_s is not none %}<p class="trial-reason">{% if trial.settlement %}Settlement {{ trial.settlement }}{% endif %}{% if trial.released_by %}{% if trial.settlement %} · {% endif %}released by {{ trial.released_by }}{% endif %}{% if trial.duration_s is not none %}{% if trial.settlement or trial.released_by %} · {% endif %}{{ trial.duration_s }}s{% endif %}</p>{% endif %}
         {% if interactive|default(true) and trial.trial_id and trial.trial_id in evidence_ids|default([]) %}<p class="trial-reason"><a href="/evidence/{{ trial.trial_id }}">Inspect retained state</a></p>{% endif %}
       </div>
+      <span class="trial-settlement">{{ trial.settlement|default('—') }}{% if trial.duration_s is number %}<small>{{ trial.duration_s }} s{% if trial.released_by %} · released by {{ trial.released_by }}{% endif %}</small>{% elif trial.released_by %}<small>released by {{ trial.released_by }}</small>{% endif %}</span>
+      {% if longest and trial.duration_s is number %}<span class="trial-duration" aria-hidden="true"><span style="width: {{ (trial.duration_s / longest * 100)|round(1) }}%"></span></span>{% endif %}
       <span class="trial-verdict">{{ trial.status|default('recorded') }}</span>
     </li>
     {% endfor %}
@@ -352,7 +354,7 @@
 {% if view.observed_attempts %}
 {{ attempt_view(view.observed_attempts, interactive|default(true)) }}
 <section class="content-section observed-attempts" aria-labelledby="attempts-title">
-  <div class="section-heading compact-heading"><div><p class="eyebrow">Representative execution</p><h2 id="attempts-title">Observed delivery attempts</h2></div><span class="section-count">{{ view.observed_attempts|length }} recorded attempts</span></div>
+  <div class="section-heading compact-heading"><div><h2 id="attempts-title">Observed delivery attempts</h2><p class="section-note">Representative execution</p></div><span class="section-count">{{ view.observed_attempts|length }} recorded attempts</span></div>
   <div class="table-wrap" tabindex="0"><table class="data-table"><caption class="visually-hidden">Actual delivery attempts from the retained representative DNA</caption><thead><tr><th scope="col">Delivery</th><th scope="col">Attempt</th><th scope="col">Outcome</th><th scope="col">HTTP</th><th scope="col">Response</th><th scope="col">Started</th><th scope="col">Ended</th></tr></thead><tbody>
   {% for attempt in view.observed_attempts %}<tr><th scope="row"><code>{{ attempt.delivery_id|default('') }}</code></th><td>{{ attempt.attempt|default('—') }}</td><td>{{ attempt.outcome|default('—') }}</td><td>{{ attempt.status_code|default('—') }}</td><td>{{ attempt.body_status|default('—') }}</td><td>{{ attempt.started_s|default('—') }}</td><td>{{ attempt.ended_s|default('—') }}</td></tr>{% endfor %}
   </tbody></table></div>
@@ -361,7 +363,7 @@
 
 {% if view.source_evidence %}
 <section class="content-section source-section" aria-labelledby="source-title">
-  <div class="section-heading compact-heading"><div><p class="eyebrow">Retained references</p><h2 id="source-title">Source evidence</h2></div><span class="section-count">{{ view.source_evidence|length }} references</span></div>
+  <div class="section-heading compact-heading"><div><h2 id="source-title">Source evidence</h2></div><span class="section-count">{{ view.source_evidence|length }} references</span></div>
   <ul class="source-reference-list">{% for source in view.source_evidence %}<li><code>{% if source is mapping %}{{ source.path|default(source.reference|default('source')) }}{% if source.start_line %}:{{ source.start_line }}{% endif %}{% else %}{{ source }}{% endif %}</code>{% if source is mapping and source.quote %}<span>{{ source.quote }}</span>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
@@ -372,7 +374,7 @@
 
 {% if view.dna_ids %}
 <section class="dna-link-band" aria-labelledby="dna-links-title">
-  <div><p class="eyebrow">Failure artifacts</p><h2 id="dna-links-title">Portable Failure DNA</h2></div>
+  <div><h2 id="dna-links-title">Portable Failure DNA</h2></div>
   <div class="dna-links">{% for dna_id in view.dna_ids %}{% if interactive|default(true) %}<a href="/dna/{{ dna_id }}"><code>{{ dna_id }}</code><span>Inspect DNA</span></a>{% else %}<code>{{ dna_id }}</code>{% endif %}{% endfor %}</div>
   {% if not interactive|default(true) %}<p class="field-help">Artifact IDs are retained references. Open these artifacts in the originating Duress workspace.</p>{% endif %}
 </section>

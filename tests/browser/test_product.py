@@ -171,7 +171,7 @@ def test_new_investigation_replay_verify_reduce_and_differential(page, server):
     page.goto('/')
     page.goto('/investigations/' + investigation_id)
     expect(page.get_by_role('heading', name='Lifecycle · Completed')).to_be_visible(timeout=180_000)
-    expect(page.locator('.status-meta')).to_contain_text('FAIL')
+    expect(page.locator('.verdict-plate')).to_have_text('FAIL')
     expect(page.locator('main')).to_contain_text('authored cached fixture')
     expect(page.get_by_role('heading', name='Findings', exact=True)).to_be_visible()
     assert_populated_evidence_accessible(page)

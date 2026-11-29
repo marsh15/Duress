@@ -25,7 +25,7 @@
     "src/duress/external/web.py": "d38de26e8acaabe5971242f3efb96d8b2afbb2caa51861dc7a4858849790a223",
     "src/duress/invariants/__init__.py": "90140fe9e045ab5695af9b6928516adf9fd735d555818baf2a54d32bcd0f10a1",
     "src/duress/invariants/payments_ref_v1.py": "0a556b79a18842909733c9ebea6521877e2d1ad672b383f95e8109d2f452328c",
-    "src/duress/investigator.py": "edcfaa628509545d11b2764bdc63433a5b016d3127adab98ccf7b02bd6460840",
+    "src/duress/investigator.py": "a6d137723cbe1d246771ee89c07b222419cfcb89c28b9eb73fd481004e0f9c7b",
     "src/duress/limits.py": "e7ae3ede625c5180f9823357866b0d62cffd3fa1069a317834e6876d398c62c7",
     "src/duress/llm.py": "f06cb6867f29ea6c0e3ba5f25d1d58099b5a02e5a9a9181a52f5c5d1575f4178",
     "src/duress/models.py": "5a98d3b84396ae06ed8321d44129f6515b5813bb383a19b20aed7e92b6e48928",

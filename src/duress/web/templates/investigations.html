@@ -10,7 +10,6 @@
 {% if preferred_target %}{% set preferred_target_id = 'razorpay-vulnerable' %}{% elif target_list %}{% set preferred_target_id = target_list[0].target_id|default(target_list[0].get('target_id', '')) %}{% else %}{% set preferred_target_id = '' %}{% endif %}
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Source-grounded exploration · saved evidence</p>
     <h1>Investigations</h1>
     <p class="heading-detail">Choose a target and investigation mode. Each run is persisted as it progresses and can be reopened from history.</p>
   </div>
@@ -19,7 +18,7 @@
 
 <section id="new-investigation" class="workbench-panel" aria-labelledby="create-investigation-title">
   <div class="panel-topline">
-    <div><p class="panel-kicker">New run</p><h2 id="create-investigation-title">Start an investigation</h2></div>
+    <div><h2 id="create-investigation-title">Start an investigation</h2></div>
     <span class="live-mark"><span aria-hidden="true"></span>Async · persisted progress</span>
   </div>
   <form id="investigation-create-form" class="stack-form" novalidate>
@@ -63,7 +62,7 @@
 
 <section class="records-section" aria-labelledby="history-title">
   <div class="section-heading">
-    <div><p class="eyebrow">Persisted workspace records</p><h2 id="history-title">Investigation history</h2></div>
+    <div><h2 id="history-title">Investigation history</h2></div>
     <span class="section-count">{{ records|length }} records</span>
   </div>
   {% if records %}

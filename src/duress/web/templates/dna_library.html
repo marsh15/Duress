@@ -2,7 +2,7 @@
 {% block title %}Failure DNA library · Duress{% endblock %}
 {% block content %}
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Workbench</a><span aria-hidden="true">/</span><span>Failure DNA</span></nav>
-<header class="page-heading"><div><p class="eyebrow">Portable failure reproducers</p><h1>Failure DNA</h1><p class="heading-detail">Inspect the schedule, download the artifact, replay it, or verify a candidate fix.</p></div></header>
+<header class="page-heading"><div><h1>Failure DNA</h1><p class="heading-detail">Inspect the schedule, download the artifact, replay it, or verify a candidate fix.</p></div></header>
 
 {% if items %}
 <div class="filter-toolbar" data-record-filter="#dna-records"><label class="visually-hidden" for="dna-search">Search Failure DNA</label><input id="dna-search" type="search" placeholder="Search artifact ID, invariant or scenario…"></div>
@@ -22,7 +22,7 @@
 {% endif %}
 
 <section class="content-section action-section library-import" aria-labelledby="library-import-title">
-  <div class="section-heading compact-heading"><div><p class="eyebrow">Portable artifact</p><h2 id="library-import-title">Import and replay</h2></div><span class="section-count">No workspace write</span></div>
+  <div class="section-heading compact-heading"><div><h2 id="library-import-title">Import and replay</h2></div><span class="section-count">No workspace write</span></div>
   <p class="section-intro">Choose a Failure DNA JSON file and target. Duress validates and replays the submitted document without adding it to the library.</p>
   <div class="token-row"><label for="api-token">Access token</label><input id="api-token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Optional token for this session"><span>Memory only · clears on reload</span></div>
   <div class="library-import-controls">

@@ -838,12 +838,12 @@ def test_template_explanation_is_data_only_and_deterministic():
     assert text == template_explanation(results)
     assert text.splitlines() == [
         f"{S3_ID} failed: INV-1@1 duplicate_fulfilment on order:A in 4/5 valid trials.",
-        "2 scenarios passed, 1 inconclusive, 1 failed of 4 run.",
+        "Of 4 scenarios run, 2 passed, 1 inconclusive and 1 failed.",
     ]
 
 
 def test_template_explanation_without_failures_or_signature():
-    assert template_explanation([]) == "0 scenarios passed, 0 inconclusive, 0 failed of 0 run."
+    assert template_explanation([]) == "Of 0 scenarios run, 0 passed, 0 inconclusive and 0 failed."
     text = template_explanation([_result("S1", "FAIL", fail=1)])
     assert text.splitlines()[0] == "S1 failed: no signature in 1/5 valid trials."
 

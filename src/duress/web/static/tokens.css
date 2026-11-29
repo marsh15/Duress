@@ -1,23 +1,40 @@
 @font-face { font-family: Geist; src: url('fonts/Geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'Geist Mono'; src: url('fonts/GeistMono.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('fonts/BarlowSemiCondensed-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('fonts/BarlowSemiCondensed-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('fonts/BarlowSemiCondensed-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+/*
+ * Timetable. The workspace is set like a railway timetable: a signal-blue rail,
+ * a calm working ground, and line colours that carry state and nothing else.
+ * Dark is the night board, light is the printed sheet; both are complete.
+ */
 :root {
   color-scheme: dark;
-  --bg-canvas: #0C1115; --bg-sidebar: #10171B; --bg-surface: #151C20;
-  --bg-elevated: #1C252A; --bg-hover: #243036;
-  --border-subtle: #28353B; --border-strong: #405057;
-  --text-primary: #EDF4F3; --text-secondary: #ADBDBD; --text-muted: #879C9E;
-  --accent: #6FDFC9; --accent-hover: #98EBD9; --accent-subtle: #153B35; --on-accent: #0C211C;
-  --success: #75D7A7; --success-subtle: #18352A;
-  --danger: #FF8089; --danger-subtle: #3B2229;
-  --warning: #F3C878; --warning-subtle: #372F1F;
-  --info: #86BFFF; --info-subtle: #1B2D40;
+  --bg-canvas: #0A111D; --bg-sidebar: #0B2350; --bg-surface: #0F1928;
+  --bg-elevated: #142134; --bg-hover: #1A2A42;
+  --border-subtle: #213149; --border-strong: #37496A;
+  --text-primary: #ECF1F8; --text-secondary: #A9B6CA; --text-muted: #8696AE;
+  --accent: #79AEFF; --accent-hover: #A2C6FF; --accent-subtle: #13284A; --on-accent: #06101F;
+  --success: #4FD39B; --success-subtle: #10302A;
+  --danger: #FF6F6F; --danger-subtle: #3A1A22;
+  --warning: #FFB648; --warning-subtle: #36280F;
+  --info: #79AEFF; --info-subtle: #13284A;
+  /* The rail is the signal box: always blue, always light-on-dark. */
+  --rail-text: #E6EDF9; --rail-muted: #9FB3D6; --rail-line: #1C3A70; --rail-hover: #12306A; --rail-plate: #ECF1F8; --rail-plate-text: #0B2350;
   --font-sans: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Barlow Semi Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
   --font-mono: 'Geist Mono', 'SFMono-Regular', Consolas, monospace;
-  --type-title: 30px; --type-section: 19px; --type-body: 14px; --type-meta: 12px;
+  --type-title: 34px; --type-section: 21px; --type-body: 14px; --type-meta: 12px;
+  --type-display: 28px; --type-micro: 11px; --type-label: 11.5px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
-  --radius-control: 7px; --radius-panel: 10px; --radius-dialog: 14px;
-  --shadow: none; --shadow-overlay: 0 20px 70px #0008;
+  --radius-control: 5px; --radius-panel: 8px; --radius-dialog: 12px;
+  --shadow: none;
+  --shadow-overlay: 0 24px 64px -12px #000c, 0 2px 8px #0007;
+  --shadow-raised: 0 1px 2px #0006, 0 10px 28px -14px #000a;
+  --highlight: inset 0 1px 0 #ffffff08;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent);
   --sidebar-width: 248px;
   /* Compatibility aliases keep the existing evidence components on one token system. */
   --ink: var(--text-primary); --ink-soft: var(--text-secondary); --muted: var(--text-muted);
@@ -30,14 +47,17 @@
 }
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg-canvas: #F5F7F6; --bg-sidebar: #EFF3F1; --bg-surface: #FFFFFF;
-  --bg-elevated: #FBFCFB; --bg-hover: #E5ECE8;
-  --border-subtle: #DBE5E1; --border-strong: #A9B9B2;
-  --text-primary: #162328; --text-secondary: #506269; --text-muted: #586A70;
-  --accent: #086B5D; --accent-hover: #075548; --accent-subtle: #E0F3ED; --on-accent: #FFFFFF;
-  --success: #176B4C; --success-subtle: #E3F2E9;
-  --danger: #AA3345; --danger-subtle: #FBECEF;
-  --warning: #8A5700; --warning-subtle: #FFF3D9;
-  --info: #235EAC; --info-subtle: #E8F1FF;
-  --shadow-overlay: 0 20px 70px #16232826;
+  --bg-canvas: #F3F4F1; --bg-sidebar: #0B2A5E; --bg-surface: #FFFFFF;
+  --bg-elevated: #F7F8F5; --bg-hover: #ECEEEA;
+  --border-subtle: #DADED7; --border-strong: #A3ABA2;
+  --text-primary: #121722; --text-secondary: #474F5C; --text-muted: #5A6371;
+  --accent: #1C4DBA; --accent-hover: #153D97; --accent-subtle: #E6EDFB; --on-accent: #FFFFFF;
+  --success: #00744A; --success-subtle: #E2F2EA;
+  --danger: #C0122C; --danger-subtle: #FBE8EB;
+  --warning: #9A5B00; --warning-subtle: #FFF1D6;
+  --info: #1C4DBA; --info-subtle: #E6EDFB;
+  --rail-text: #EEF3FB; --rail-muted: #A9BCDD; --rail-line: #1D3F7C; --rail-hover: #13377A; --rail-plate: #FFFFFF; --rail-plate-text: #0B2A5E;
+  --shadow-overlay: 0 24px 64px -16px #12172240, 0 2px 8px #1217221a;
+  --shadow-raised: 0 1px 2px #1217220d, 0 10px 28px -16px #12172233;
+  --highlight: inset 0 1px 0 #ffffff;
 }

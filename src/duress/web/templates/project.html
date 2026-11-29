@@ -4,8 +4,8 @@
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Workbench</a><span aria-hidden="true">/</span><a href="/projects">External projects</a><span aria-hidden="true">/</span><span>{{ project.project }}</span></nav>
 <header class="page-heading investigation-heading">
   <div>
-    <p class="eyebrow">Registered external project · {{ project.mode }} mode</p>
     <h1>{{ project.project }}</h1>
+    <p class="page-meta">Registered external project · {{ project.mode }} mode</p>
     <p class="heading-detail">Target <code>{{ project.target_id }}</code> · contract <code>{{ project.contract.id }}@{{ project.contract.version }}</code></p>
   </div>
   <a class="button button-secondary" href="/projects">All external projects</a>
@@ -31,7 +31,7 @@
 </aside>
 
 <section class="workbench-panel" aria-labelledby="external-actions-title">
-  <div class="panel-topline"><div><p class="panel-kicker">Read-only diagnosis and bounded execution</p><h2 id="external-actions-title">Project actions</h2></div><span class="live-mark"><span aria-hidden="true"></span>Local · persisted status</span></div>
+  <div class="panel-topline"><div><h2 id="external-actions-title">Project actions</h2></div><span class="live-mark"><span aria-hidden="true"></span>Local · persisted status</span></div>
   <div class="pending-explanation project-action-controls">
     <label for="external-access-token">Access token <span>(only needed when the server requires one)</span></label>
     <input id="external-access-token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Token kept in this page only">
@@ -56,7 +56,7 @@
 </section>
 
 <section class="records-section" aria-labelledby="scenario-title">
-  <div class="section-heading"><div><p class="eyebrow">Manifest-registered choices</p><h2 id="scenario-title">Scenarios</h2></div><span class="section-count">{{ project.scenarios|length }}</span></div>
+  <div class="section-heading"><div><h2 id="scenario-title">Scenarios</h2></div><span class="section-count">{{ project.scenarios|length }}</span></div>
   {% if project.scenarios %}
   <div class="table-wrap" tabindex="0"><table class="data-table"><caption class="visually-hidden">Registered scenarios</caption><thead><tr><th scope="col">Scenario</th><th scope="col">Deliveries</th><th scope="col">Steps</th><th scope="col">Conditions</th></tr></thead><tbody>
     {% for scenario in project.scenarios %}<tr><th scope="row"><code>{{ scenario.id }}</code></th><td>{{ scenario.deliveries }}</td><td>{{ scenario.steps }}</td><td>{% if scenario.require_overlap %}overlap required{% endif %}{% if scenario.require_retry %}{% if scenario.require_overlap %} · {% endif %}retry required{% endif %}{% if not scenario.require_overlap and not scenario.require_retry %}Declared invariants and responses{% endif %}</td></tr>{% endfor %}
@@ -65,7 +65,7 @@
 </section>
 
 <section class="records-section" aria-labelledby="external-runs-title">
-  <div class="section-heading"><div><p class="eyebrow">Persisted evidence</p><h2 id="external-runs-title">Recent investigations</h2></div><span class="section-count">{{ runs|length }} records</span></div>
+  <div class="section-heading"><div><h2 id="external-runs-title">Recent investigations</h2></div><span class="section-count">{{ runs|length }} records</span></div>
   {% if runs %}<div class="history-list">
     {% for envelope in runs %}{% set run = envelope.payload %}
     <article class="history-record"><div class="history-record-main"><div class="history-record-head"><span class="state-chip">{{ run.verdict|default(run.status|default('recorded')) }}</span><span class="recorded-label">{{ envelope.created_at }}</span></div><h3><a href="/projects/{{ project.project }}/investigations/{{ envelope.record_id }}">{{ envelope.record_id }}</a></h3><p>{{ run.target_id }} · {{ run.scenarios|length }} scenario records · {{ run.dna|length }} Failure DNA artifacts</p></div><a class="history-open" href="/projects/{{ project.project }}/investigations/{{ envelope.record_id }}">Inspect evidence</a></article>
@@ -74,7 +74,7 @@
 </section>
 
 <section class="records-section" aria-labelledby="external-dna-title">
-  <div class="section-heading"><div><p class="eyebrow">Portable evidence</p><h2 id="external-dna-title">Failure DNA</h2></div><span class="section-count">{{ dna_items|length }} artifacts</span></div>
+  <div class="section-heading"><div><h2 id="external-dna-title">Failure DNA</h2></div><span class="section-count">{{ dna_items|length }} artifacts</span></div>
   {% if dna_items %}<div class="history-list">
     {% for envelope in dna_items %}{% set dna = envelope.payload %}
     <article class="history-record"><div class="history-record-main"><div class="history-record-head"><span class="state-chip">{{ dna.schema|default('external-dna@1') }}</span></div><h3><code>{{ envelope.record_id }}</code></h3><p>{{ dna.reproducer.scenario.id|default('Scenario recorded') }} · failure rate {{ dna.characterization.p0|default('not recorded') }}</p></div>
@@ -94,7 +94,7 @@
 </section>
 
 <section class="records-section" aria-labelledby="external-operation-title">
-  <div class="section-heading"><div><p class="eyebrow">Saved operation status</p><h2 id="external-operation-title">Recent operations</h2></div><span class="section-count">{{ operations|length }} records</span></div>
+  <div class="section-heading"><div><h2 id="external-operation-title">Recent operations</h2></div><span class="section-count">{{ operations|length }} records</span></div>
   {% if operations %}<ul class="record-list">
     {% for envelope in operations %}{% set op = envelope.payload %}<li class="record-list-row"><a class="record-list-main" href="/projects/{{ project.project }}/operations/{{ envelope.record_id }}"><strong>{{ op.operation|default('External operation') }} · {{ op.status|default(envelope.status|default('recorded')) }}</strong><span>{{ op.error|default(op.result.outcome|default(op.result.verdict|default('Open operation details'))) }}</span><code>{{ envelope.record_id }}</code></a><a href="/api/projects/{{ project.project }}/operations/{{ envelope.record_id }}">Poll JSON</a></li>{% endfor %}
   </ul>{% else %}<p class="empty-note">No operation records yet.</p>{% endif %}

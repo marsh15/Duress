@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Workspace overview · Duress{% endblock %}
 {% block content %}
-<header class="page-heading overview-intro"><div><p class="eyebrow">Business correctness · reproducible evidence</p><h1>Workspace overview</h1><p class="heading-detail">Investigate what your integration actually does under duplicates, retries and concurrent events.</p></div><a class="button button-primary" href="/investigations#new-investigation">New investigation</a></header>
+<header class="page-heading overview-intro"><div><h1>Workspace overview</h1><p class="heading-detail">Investigate what your integration actually does under duplicates, retries and concurrent events.</p></div><a class="button button-primary" href="/investigations#new-investigation">New investigation</a></header>
 <div class="overview-grid"><div>
-<section class="overview-start" id="workspace-get-started" aria-labelledby="welcome-title"><p class="eyebrow" id="workspace-welcome-label">Your next investigation starts here</p><h2 id="welcome-title">Find what your integration does under pressure.</h2><p>Register a test application, describe the business effects that matter, and run reproducible reliability experiments. Duress observes persisted state, then checks your business contract.</p><div class="inline-actions"><a class="button button-secondary" href="/guide#setup">Set up a project</a><a class="button button-ghost" href="/investigations#new-investigation">Explore the example →</a></div>
+<section class="overview-start" id="workspace-get-started" aria-labelledby="welcome-title"><h2 id="welcome-title">Find what your integration does under pressure.</h2><p class="page-meta" id="workspace-welcome-label" hidden></p><p>Register a test application, describe the business effects that matter, and run reproducible reliability experiments. Duress observes persisted state, then checks your business contract.</p><div class="inline-actions"><a class="button button-secondary" href="/guide#setup">Set up a project</a><a class="button button-ghost" href="/investigations#new-investigation">Explore the example →</a></div>
 <ol class="workflow-steps"><li><span>01</span><strong>Configure</strong><p>Connect a target and read-only observer.</p></li><li><span>02</span><strong>Investigate</strong><p>Exercise conditions. Inspect business effects.</p></li><li><span>03</span><strong>Reproduce</strong><p>Keep Failure DNA. Verify a correction.</p></li></ol></section>
 <div class="overview-evidence">
 <section class="records-section" aria-labelledby="history-title">
   <div class="section-heading">
-    <div><p class="eyebrow">Workspace records</p><h2 id="history-title">Investigation history</h2></div>
+    <div><h2 id="history-title">Investigation history</h2></div>
     <span class="section-count">New and historical runs</span>
   </div>
   <ul id="investigation-history" class="record-list" aria-live="polite"><li class="list-placeholder">Loading investigation records…</li></ul>
 </section>
 
-<section class="records-section" aria-labelledby="recent-findings-title"><div class="section-heading"><div><p class="eyebrow">Observed business failures</p><h2 id="recent-findings-title">Recent findings</h2></div></div><ul id="recent-findings" class="record-list">{% for finding in recent_findings|default([]) %}{% set signature = finding.signature|default({}) %}<li class="record-list-row"><a class="record-list-main" href="/investigations/{{ finding.investigation_id }}#findings-title"><strong>{{ signature.check|default('Observed failure') }}{% if signature.kind %} · {{ signature.kind }}{% endif %}</strong><span>{{ finding.target_id }} · {{ finding.scenario_id|default('Scenario not recorded') }}</span></a></li>{% else %}<li class="list-placeholder">No executed failure findings retained in recent records. Hypothesis proposals alone are not findings.</li>{% endfor %}</ul></section>
+<section class="records-section" aria-labelledby="recent-findings-title"><div class="section-heading"><div><h2 id="recent-findings-title">Recent findings</h2></div></div><ul id="recent-findings" class="record-list">{% for finding in recent_findings|default([]) %}{% set signature = finding.signature|default({}) %}<li class="record-list-row"><a class="record-list-main" href="/investigations/{{ finding.investigation_id }}#findings-title"><strong>{{ signature.check|default('Observed failure') }}{% if signature.kind %} · {{ signature.kind }}{% endif %}</strong><span>{{ finding.target_id }} · {{ finding.scenario_id|default('Scenario not recorded') }}</span></a></li>{% else %}<li class="list-placeholder">No executed failure findings retained in recent records. Hypothesis proposals alone are not findings.</li>{% endfor %}</ul></section>
 <section class="records-section dna-index-section" aria-labelledby="dna-index-title">
   <div class="section-heading">
-    <div><p class="eyebrow">Portable artifacts</p><h2 id="dna-index-title">Failure DNA</h2></div>
+    <div><h2 id="dna-index-title">Failure DNA</h2></div>
     <span class="section-count">Inspect, download, or replay</span>
   </div>
   <ul id="dna-index" class="record-list" aria-live="polite"><li class="list-placeholder">Loading DNA artifacts…</li></ul>
@@ -26,7 +26,6 @@
 <section class="showcase-section" aria-labelledby="showcase-title">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">Recorded evidence</p>
       <h2 id="showcase-title">A benchmark you can inspect</h2>
     </div>
     <span class="recorded-label"><span aria-hidden="true">●</span> Recorded benchmark</span>
