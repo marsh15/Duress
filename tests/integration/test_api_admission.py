@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from duress import services
-from duress.api import Settings, create_app
+from duress.api import RateLimiter, Settings, create_app
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -46,3 +46,24 @@ def test_explicit_empty_differential_lists_are_invalid():
 def test_reduction_cannot_disable_the_required_characterization():
     with TestClient(create_app(Settings(root=ROOT))) as http:
         assert http.post("/api/dna/abc123/reduce", json={"black_box": False}).status_code == 422
+def test_rate_limit_uses_server_peer_and_evicts_idle_keys(tmp_path, monkeypatch):
+    monkeypatch.setenv("DURESS_HOME", str(tmp_path))
+    app = create_app(Settings(root=ROOT, per_ip_per_hour=1))
+    with TestClient(app, client=("192.0.2.10", 443)) as http:
+        response = http.post("/api/dna/absent/replay", json={},
+                             headers={"X-Forwarded-For": "192.0.2.20"})
+        assert response.status_code == 404
+    assert set(app.state.rate.hour) == {"192.0.2.10"}
+
+    now = 0.0
+    rate = RateLimiter(1, 2, lambda: now)
+    assert rate.allow("active")
+    assert rate.allow("checked", consume=False)
+    assert set(rate.day) == {"active"}
+    now = 3600
+    assert rate.allow("new")
+    assert set(rate.hour) == {"new"}
+    assert set(rate.day) == {"active", "new"}
+    now = 90000
+    assert rate.allow("later", consume=False)
+    assert not rate.hour and not rate.day

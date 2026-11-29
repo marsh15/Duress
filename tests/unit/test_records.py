@@ -70,6 +70,32 @@ def test_history_handles_empty_corrupt_and_recorded_data(workspace):
     assert load_investigation_record(workspace, 'run1')['status'] == 'completed'
 
 
+def test_history_reuses_summaries_and_refreshes_changed_records(workspace, monkeypatch):
+    from duress import records
+
+    directory = workspace.home / "investigations"
+    path = directory / "run"
+    atomic_write_json(path.with_suffix(".json"), {
+        "investigation_id": "run", "status": "running", "scenarios": [{"full": "payload"}],
+    })
+    assert investigation_index(workspace) == [{"investigation_id": "run", "status": "running"}]
+
+    full_reads = []
+    read_record = records.read_record
+
+    def track_read(parent, record_id):
+        if parent == directory:
+            full_reads.append(record_id)
+        return read_record(parent, record_id)
+
+    monkeypatch.setattr(records, "read_record", track_read)
+    assert investigation_index(workspace)[0]["status"] == "running"
+    assert full_reads == []
+    atomic_write_json(path.with_suffix(".json"), {"investigation_id": "run", "status": "completed"})
+    assert investigation_index(workspace)[0]["status"] == "completed"
+    assert full_reads == ["run"]
+
+
 def test_saved_operation_is_exact_service_response(workspace):
     payload = {'outcome': {'outcome': 'INCONCLUSIVE', 'reason': 'trial_timeout'}}
     record_id = save_operation_record(workspace, kind='replay', payload=payload, dna_id='abc')

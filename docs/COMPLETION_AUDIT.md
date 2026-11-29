@@ -102,3 +102,9 @@ The freeze manifest includes the refreshed implementation hashes. The
 bundled DNA format and `exec@1` dispatcher remain compatible with the retained
 showcase. External Failure DNA records the exact implementation digest, so
 replay uses the originating build or a fresh artifact from the corrected build.
+
+## Repository review closure
+
+Bundled preflight now validates nested Failure DNA fields before using them. External DNA measures the reproduced signature using its matching observations. The staging quiescence reader stops at the response-byte limit. These checks change the runtime implementation fingerprint without changing the bundled digest format or dispatcher.
+
+Bundled startup recovery checks job ownership, investigation history pages cached summaries, and wheel resources are separate from writable state. API quotas use the server-resolved peer address and expire inactive keys.

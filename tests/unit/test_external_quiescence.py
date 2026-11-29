@@ -9,10 +9,34 @@ import httpx
 import pytest
 
 from duress.external.contract import Snapshot
-from duress.external.quiescence import await_quiescence
+from duress.external.quiescence import MAX_ATTESTATION_BYTES, _attest, await_quiescence
 from tests.unit.staging_support import QUIESCENCE_TABLE, FakeStaging, load_staging
 
 ROWS = [{"id": 1, "entity": "owned"}]
+
+
+@pytest.mark.asyncio
+async def test_probe_stops_reading_at_the_byte_limit():
+    class ProbeBody(httpx.AsyncByteStream):
+        closed = False
+
+        async def __aiter__(self):
+            yield b" " * MAX_ATTESTATION_BYTES
+            yield b" "
+            pytest.fail("the probe read past its byte limit")
+
+        async def aclose(self):
+            self.closed = True
+
+    stream = ProbeBody()
+
+    def handle(request):
+        assert request.headers["accept-encoding"] == "identity"
+        return httpx.Response(200, stream=stream)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        assert await _attest(client, "http://staging.invalid/probe", {}) == (False, "quiescence_not_attested")
+    assert stream.closed
 
 
 def settled_snapshot(rows=ROWS, *, available=True, valid=True) -> Snapshot:

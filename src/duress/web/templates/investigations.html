@@ -3,6 +3,8 @@
 {% block content %}
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Workbench</a><span aria-hidden="true">/</span><span>Investigations</span></nav>
 {% set caps = capabilities|default({}) %}
+{% set previous_offset = previous_offset|default(none) %}
+{% set next_offset = next_offset|default(none) %}
 {% set target_list = caps.targets|default([]) %}
 {% set preferred_target = target_list|selectattr('target_id', 'equalto', 'razorpay-vulnerable')|list %}
 {% if preferred_target %}{% set preferred_target_id = 'razorpay-vulnerable' %}{% elif target_list %}{% set preferred_target_id = target_list[0].target_id|default(target_list[0].get('target_id', '')) %}{% else %}{% set preferred_target_id = '' %}{% endif %}
@@ -85,7 +87,17 @@
     {% endfor %}
   </div>
   {% else %}
+  {% if previous_offset is not none %}
+  <p>No investigation records on this page.</p>
+  {% else %}
   <div class="empty-state"><span aria-hidden="true">—</span><h2>No investigation records yet</h2><p>Start a run above. Its queued record will appear here and remain available while it executes.</p></div>
+  {% endif %}
+  {% endif %}
+  {% if previous_offset is not none or next_offset is not none %}
+  <nav class="inline-actions" aria-label="Investigation history pages">
+    {% if previous_offset is not none %}<a href="?offset={{ previous_offset }}#history-title">Newer investigations</a>{% endif %}
+    {% if next_offset is not none %}<a href="?offset={{ next_offset }}#history-title">Older investigations</a>{% endif %}
+  </nav>
   {% endif %}
 </section>
 {% endblock %}

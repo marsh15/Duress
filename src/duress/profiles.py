@@ -130,6 +130,10 @@ class ProfileRegistry:
         return [self._targets[key] for key in sorted(self._targets)]
 
 
+def bundled_resource_root() -> Path:
+    return Path(__file__).resolve().parent / "resources"
+
+
 def repo_root(start: Path | None = None) -> Path:
     override = os.environ.get("DURESS_ROOT")
     if override:
@@ -141,7 +145,7 @@ def repo_root(start: Path | None = None) -> Path:
     # A wheel keeps the reference profiles, fixtures and recorded showcase
     # under the package.  Prefer an actual checkout above so contributors still
     # execute the live source tree and can edit those resources in place.
-    bundled = Path(__file__).resolve().parent / "resources"
+    bundled = bundled_resource_root()
     if any(bundled.glob("targets/*/profile.toml")):
         return bundled
     return current

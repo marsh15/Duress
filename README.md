@@ -40,7 +40,7 @@ Cached and exhaustive modes require no provider credentials. An HTTP `202` means
 
 ## Use your own integration
 
-The installable beta is `0.2.0b1`. Build a wheel with `uv build --wheel`, then install it into an activated Python 3.12 environment. Add the `postgresql` extra to enable PostgreSQL observation. For a read-only installation, set `DURESS_HOME` to a writable directory before running the bundled demo.
+The installable beta is `0.2.0b1`. Build a wheel with `uv build --wheel`, then install it into an activated Python 3.12 environment. Add the `postgresql` extra to enable PostgreSQL observation. Start Duress from the folder where you want to keep the bundled workspace, or set `DURESS_HOME` explicitly.
 
 ```bash
 duress init ./owned-integration --project owned-integration
@@ -100,8 +100,9 @@ The container listens on `$PORT` (default `8000`). Managed targets stay on loopb
 | Setting | Purpose |
 | --- | --- |
 | `DURESS_ROOT` | Override bundled profile and resource discovery. |
-| `DURESS_HOME` | Override the runtime storage root. Bundled runs default to `.duress/` under the resolved root. External project records default to `~/.local/share/duress/projects/`. |
+| `DURESS_HOME` | Override the runtime storage root. Bundled runs default to `.duress/` in the checkout or, for an installed wheel, the working directory. External project records default to `~/.local/share/duress/projects/`. |
 | `DURESS_HOSTED` | Enable hosted metadata and disable external-project execution. |
+| `FORWARDED_ALLOW_IPS` | Opt in to forwarded client addresses from explicitly trusted reverse proxies. |
 | `DURESS_DEMO_TOKEN` | Require `X-Duress-Token` or bearer authorization on protected API writes. Cached investigations retain anonymous admission. |
 | `DURESS_LLM_BASE_URL`, `DURESS_LLM_MODEL`, `DURESS_LLM_API_KEY` | Configure the optional OpenAI-compatible live provider. |
 | `DURESS_LLM_CACHE` | Search an additional read-only directory before the bundled proposal fixtures. |

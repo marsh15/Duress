@@ -17,7 +17,6 @@ import json
 import os
 import re
 import stat
-import subprocess
 import time
 import tomllib
 import uuid
@@ -25,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-from ..store import process_start_time
+from ..store import process_is_same_owner, process_start_time
 
 SCHEMA_VERSION = 1
 KINDS = ("investigations", "dna", "operations")
@@ -292,69 +291,6 @@ def _format_json(value: Any) -> bytes:
     )
 
 
-def _process_is_same_owner(pid: Any, start_time: Any) -> bool | None:
-    """Return True for the recorded process, False for an orphan, else unknown."""
-    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
-        return None
-    if not isinstance(start_time, str) or not start_time:
-        return None
-    current = process_start_time(pid)
-    if current is not None:
-        if current != start_time:
-            return False
-        return _pid_is_runnable(pid)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return None
-    except OSError as exc:
-        if exc.errno == errno.ESRCH:
-            return False
-        if exc.errno == errno.EPERM:
-            return None
-        return None
-    # The pid exists but the platform could not provide a start-time identity.
-    return None
-
-
-def _pid_is_runnable(pid: int) -> bool | None:
-    """Distinguish an executing owner from a zombie process entry."""
-    proc_stat = Path("/proc") / str(pid) / "stat"
-    try:
-        raw = proc_stat.read_text()
-    except OSError:
-        pass
-    else:
-        _, _, remainder = raw.rpartition(")")
-        fields = remainder.split()
-        if fields:
-            return not fields[0].startswith("Z")
-    try:
-        result = subprocess.run(
-            ["ps", "-o", "stat=", "-p", str(pid)],
-            capture_output=True,
-            text=True,
-            timeout=2,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode != 0 or not result.stdout.strip():
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            return None
-        except OSError as exc:
-            if exc.errno == errno.ESRCH:
-                return False
-            return None
-        return None
-    return not result.stdout.strip().startswith("Z")
-
-
 class ProjectStore:
     """Filesystem store isolated to one validated local project id.
 
@@ -549,7 +485,7 @@ class ProjectStore:
                 if not running:
                     continue
                 owner = record["owner"]
-                same = _process_is_same_owner(owner.get("pid"), owner.get("start_time"))
+                same = process_is_same_owner(owner.get("pid"), owner.get("start_time"))
                 label = f"{kind}/{record_id}"
                 if same is True:
                     continue

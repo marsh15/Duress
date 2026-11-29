@@ -70,6 +70,17 @@ serve = ["python", "-m", "sample"]
     registry = ProfileRegistry.discover(tmp_path / "outside-project")
     assert registry.root == resource_root
     assert registry.get("sample-control").profile_id == "sample"
+    working_dir = tmp_path / "working"
+    working_dir.mkdir()
+    monkeypatch.chdir(working_dir)
+    monkeypatch.delenv("DURESS_HOME", raising=False)
+    from duress.services import Workspace
+
+    workspace = Workspace.discover()
+    workspace.prepare()
+    assert workspace.root == resource_root
+    assert workspace.home == working_dir / ".duress"
+    assert not (resource_root / ".duress").exists()
 
 
 def test_repository_has_model_fixtures_and_recorded_showcase_resources():

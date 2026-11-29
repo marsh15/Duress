@@ -16,12 +16,13 @@ from . import dna as dna_module
 from . import limits as limits_module
 from .models import DnaDocument, ScenarioResult
 from .operations import OperationConfig, run_scenario
-from .profiles import ProfileRegistry, load_seed, repo_root
+from .profiles import ProfileRegistry, bundled_resource_root, load_seed, repo_root
 from .provider_stub import StubServer
 from .replay import ReplayRun, replay_document
 from .scenarios import build_scenario
 from .store import (
     duress_home,
+    current_process_owner,
     ensure_dirs,
     list_dna,
     load_dna_payload,
@@ -41,10 +42,12 @@ class Workspace:
     @classmethod
     def discover(cls, root: Path | None = None) -> "Workspace":
         resolved = Path(root or repo_root(Path.cwd())).resolve()
+        registry = ProfileRegistry.discover(resolved)
+        runtime_root = Path.cwd() if resolved == bundled_resource_root() else resolved
         return cls(
-            root=resolved,
-            home=duress_home(resolved),
-            registry=ProfileRegistry.discover(resolved),
+            root=registry.root,
+            home=duress_home(runtime_root),
+            registry=registry,
             limits=limits_module.DEFAULT_LIMITS,
         )
 
@@ -281,19 +284,16 @@ def load_investigation(workspace: Workspace, investigation_id: str) -> dict[str,
     return load_investigation_record(workspace, investigation_id)
 
 
-def investigation_list(workspace: Workspace) -> list[dict[str, Any]]:
-    from .records import investigation_index
+def investigation_list(
+    workspace: Workspace, *, offset: int, limit: int
+) -> tuple[list[dict[str, Any]], int | None]:
+    from .records import INVESTIGATION_SUMMARY_FIELDS, investigation_page
 
     workspace.prepare()
-    keys = (
-        "investigation_id", "record_type", "created_at", "updated_at", "status",
-        "phase", "target_id", "mode_requested", "mode_effective", "fallback_reason",
-        "verdict", "dna_ids", "trials_used", "showcase",
-    )
+    records, next_offset = investigation_page(workspace, offset=offset, limit=limit)
     return [
-        {key: record.get(key) for key in keys}
-        for record in investigation_index(workspace)
-    ]
+        {key: record.get(key) for key in INVESTIGATION_SUMMARY_FIELDS} for record in records
+    ], next_offset
 
 
 # --------------------------------------------------------------------------- #
@@ -444,6 +444,7 @@ async def differential(
         "record_type": "differential",
         "differential_id": differential_id,
         "status": "running",
+        "owner": current_process_owner(),
         "policy": policy,
         "targets": targets,
         "scenarios": [],

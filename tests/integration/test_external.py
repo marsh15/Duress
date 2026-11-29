@@ -68,6 +68,30 @@ async def test_missing_business_evidence_is_inconclusive(external_project,tmp_pa
     assert result['verdict']['status']=='INCONCLUSIVE'
     assert not result['after']['available']
 
+def test_failure_dna_measures_only_the_exported_signature(external_project):
+    from duress.external.artifacts import build_dna, preflight
+    from duress.external.observers import OBSERVER_VERSION
+
+    project = load_project(external_project)
+    scenario = project.scenario("normal")
+    signature = {"check": "unique-effect@1", "kind": "duplicate", "roles": []}
+    other = {**signature, "kind": "different"}
+    schema = {"adapter": "sqlite", "version": OBSERVER_VERSION, "read_only": True}
+    trials = [
+        {"verdict": {"status": "FAIL", "signature": seen},
+         "before": {"provenance": {**schema, "schema_fingerprint": fingerprint * 64}}}
+        for seen, fingerprint in [(other, "a"), (signature, "b"), (signature, "b")]
+    ]
+    artifact = build_dna(project, scenario, {
+        "result": {"signature": signature, "valid": 4, "fail": 3},
+        "trials": [*trials, {"verdict": {"status": "PASS"}}],
+    })
+    assert artifact["reproducer"]["measured_sample"] == {"valid": 4, "fail": 2, "p0": 0.5}
+    assert artifact["characterization"]["p0"] == 0.5
+    assert artifact["reproducer"]["observed_schema"]["schema_fingerprint"] == "b" * 64
+    assert preflight(artifact, project) == scenario
+
+
 @pytest.mark.asyncio
 async def test_failure_dna_is_exact_portable_and_rejects_changed_rules(external_project,tmp_path,monkeypatch):
     import copy

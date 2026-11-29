@@ -20,7 +20,7 @@ Model-backed bundled investigations validate citation locations and select from 
 
 ## Records and artifacts
 
-The bundled workspace persists investigation, DNA, replay and verification operation, reduction, and differential records under `DURESS_HOME` or `.duress/`. It may retain a supervisor SQLite snapshot for nonpassing trials. The workbench evidence route exposes allowlisted business tables through a read-only connection. The historical showcase is assembled from archived evidence and starts no execution when browsed.
+The bundled workspace persists investigation, DNA, replay and verification operation, reduction, and differential records under `DURESS_HOME` or `.duress/`. Installed wheels keep their default workspace in the working directory. History pages use lightweight cached summaries and load full evidence only on detail pages and for recent findings. It may retain a supervisor SQLite snapshot for nonpassing trials. The workbench evidence route exposes allowlisted business tables through a read-only connection. The historical showcase is assembled from archived evidence and starts no execution when browsed.
 
 External records default to `~/.local/share/duress/projects/<project>/`, with an alternate root available through `DURESS_HOME`. The store validates project IDs and record checksums. Observers retain normalized, allowlisted evidence. External operation results can be reported as JSON, JUnit XML, or saved HTML depending on the entry point.
 

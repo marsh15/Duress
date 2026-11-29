@@ -42,6 +42,28 @@ def reason(document: dict, target_id: str = "razorpay-vulnerable") -> str:
     return outcome.rejected.reason
 
 
+@pytest.mark.parametrize(
+    ("path", "replacement", "expected"),
+    [
+        (("reproducer", "seed"), [], "invalid:document"),
+        (("reproducer", "target_contract", "process"), "unknown", "invalid:document"),
+        (("reproducer", "invariant_pack", "members"), [None], "tampered:invariant_pack"),
+        (("reproducer", "provider_fixtures"), [{"id": []}], "invalid:document"),
+        (("reproducer", "release_condition"), [], "invalid:schedule"),
+        (("characterization", "p0"), {"unknown": True}, "invalid:document"),
+        (("provenance_scenario", "params"), [], "invalid:document"),
+    ],
+)
+def test_malformed_nested_fields_return_structured_rejections(path, replacement, expected):
+    artifact = ROOT / "showcase/dna/e8007dd56adae8ae.json"
+    payload = json.loads(artifact.read_text())
+    container = payload
+    for key in path[:-1]:
+        container = container[key]
+    container[path[-1]] = replacement
+    assert reason(rehash(payload)) == expected
+
+
 def test_event_body_change_is_a_digest_tamper(dna_artifact):
     document, _ = dna_artifact
     mutated = payload_of(document)

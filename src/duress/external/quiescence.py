@@ -15,6 +15,7 @@ all leave the outcome unestablished, so the verdict stays INCONCLUSIVE.
 from __future__ import annotations
 
 import asyncio
+import json
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -41,16 +42,24 @@ class QuiescenceOutcome:
 
 async def _attest(client: httpx.AsyncClient, url: str, headers: dict[str, str]) -> tuple[bool, str]:
     nonce = secrets.token_hex(16)
+    headers = {name: value for name, value in headers.items() if name.lower() != "accept-encoding"}
+    headers["Accept-Encoding"] = "identity"
+    content = bytearray()
     try:
-        response = await client.get(url, params={"nonce": nonce}, headers=headers)
+        async with client.stream("GET", url, params={"nonce": nonce}, headers=headers) as response:
+            if response.status_code in UNAVAILABLE_STATUSES:
+                return False, "quiescence_probe_unavailable"
+            encoding = response.headers.get("content-encoding", "identity")
+            if response.status_code != 200 or encoding.strip().lower() != "identity":
+                return False, "quiescence_not_attested"
+            async for chunk in response.aiter_bytes():
+                if len(content) + len(chunk) > MAX_ATTESTATION_BYTES:
+                    return False, "quiescence_not_attested"
+                content.extend(chunk)
     except httpx.HTTPError:
         return False, "quiescence_unreachable"
-    if response.status_code in UNAVAILABLE_STATUSES:
-        return False, "quiescence_probe_unavailable"
-    if response.status_code != 200 or len(response.content) > MAX_ATTESTATION_BYTES:
-        return False, "quiescence_not_attested"
     try:
-        body = response.json()
+        body = json.loads(content)
     except ValueError:
         return False, "quiescence_not_attested"
     # Strict shape check: exactly two keys, a real boolean and the echoed nonce.
