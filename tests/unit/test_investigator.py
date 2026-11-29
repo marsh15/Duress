@@ -238,9 +238,9 @@ def test_build_messages_is_deterministic_and_shaped(profile, bundle, roles):
 
 def test_build_messages_leaks_no_absolute_paths(profile, bundle, roles):
     text = json.dumps(build_messages(profile, bundle, roles))
-    assert str(profile.target_dir) not in text
-    assert str(profile.cwd) not in text
-    assert str(Path.home()) not in text
+    # Match directory prefixes, so a checkout at /app does not trip on "vulnerable/app.py".
+    for directory in (profile.target_dir, profile.cwd, Path.home()):
+        assert str(directory).rstrip("/") + "/" not in text
     assert "/Users/" not in text
 
 

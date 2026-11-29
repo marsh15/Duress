@@ -51,6 +51,7 @@ def test_render_notes_full_ui_and_live_provider_settings():
 
 def test_local_server_defaults_to_loopback_and_one_worker(monkeypatch):
     observed: dict[str, object] = {}
+    monkeypatch.delenv("FORWARDED_ALLOW_IPS", raising=False)
     monkeypatch.setattr(api, "create_app", lambda: object())
     monkeypatch.setattr(
         uvicorn,
@@ -60,5 +61,8 @@ def test_local_server_defaults_to_loopback_and_one_worker(monkeypatch):
 
     cli.serve_command(host="127.0.0.1", port=8000)
 
-    assert observed == {"host": "127.0.0.1", "port": 8000, "log_level": "info"}
+    # Proxy headers are ignored unless an operator names the trusted proxies.
+    assert observed == {
+        "host": "127.0.0.1", "port": 8000, "log_level": "info", "forwarded_allow_ips": "",
+    }
     assert uvicorn.Config(object(), **observed).workers == 1
