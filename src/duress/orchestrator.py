@@ -36,7 +36,7 @@ from .operations import OperationConfig, run_scenario
 from .profiles import TargetProfile, load_seed
 from .provider_stub import StubServer
 from .scenarios import EXHAUSTIVE_SPECS, EXHAUSTIVE_SET
-from .store import atomic_write_json, read_json, save_dna
+from .store import atomic_write_json, current_process_owner, read_json, save_dna
 
 Mode = Literal["live", "cached", "exhaustive"]
 MODES: tuple[str, ...] = ("live", "cached", "exhaustive")
@@ -133,6 +133,7 @@ def initial_record(
         "created_at": now,
         "updated_at": now,
         "status": "queued",
+        "owner": current_process_owner(),
         "phase": "queued",
         "target_id": target_id,
         "mode_requested": mode,

@@ -22,3 +22,7 @@ duress-report.html
 *.db
 *.sqlite
 *.sqlite3
+
+# Impeccable design-review scratch (screenshots, question rounds)
+.impeccable/review/
+.impeccable/questions/

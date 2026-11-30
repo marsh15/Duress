@@ -43,23 +43,28 @@ def semantics(project: LoadedProject) -> dict[str, Any]:
 def build_dna(project: LoadedProject, scenario: Scenario, result: dict[str, Any]) -> dict[str, Any]:
     from .services import redact
     aggregate = result["result"]
-    if not aggregate["signature"] or not aggregate["fail"]:
+    signature = aggregate["signature"]
+    matching_trials = [
+        trial for trial in result["trials"]
+        if trial["verdict"]["status"] == "FAIL" and trial["verdict"].get("signature") == signature
+    ]
+    valid = aggregate["valid"]
+    if not signature or not 0 < len(matching_trials) <= valid:
         raise ValueError("Failure DNA requires an observed, signed failure")
+    sample = {"valid": valid, "fail": len(matching_trials), "p0": len(matching_trials) / valid}
     reproducer = {**semantics(project),"scenario":scenario.model_dump(mode="json"),
-                  "failure_signature":aggregate["signature"],
-                  "measured_sample":{"valid":aggregate["valid"],"fail":aggregate["fail"],
-                                     "p0":aggregate["fail"]/aggregate["valid"]},
+                  "failure_signature":signature,
+                  "measured_sample":sample,
                   "assumptions":["owned isolated test application", "fresh managed process and test state",
                                  "scoped read-only persisted-state evidence", "bounded empirical experiment"]}
-    provenance = next((t["before"]["provenance"] for t in result["trials"] if t["verdict"]["status"]=="FAIL"),{})
+    provenance = matching_trials[0]["before"]["provenance"]
     reproducer["observed_schema"]={k:provenance.get(k) for k in ("adapter","version","read_only","schema_fingerprint")}
     # Refuse rather than silently changing hashed business data during export.
     from .storage import _redact
     if redact(project, reproducer) != reproducer or _redact(reproducer) != reproducer:
         raise ValueError("portable reproducer contains a resolved credential; remove it from fixtures/configuration")
     return {"schema":"external-dna@1","dna_id":canonical_sha256(reproducer),"reproducer":reproducer,
-            "characterization":{"valid":aggregate["valid"],"fail":aggregate["fail"],
-                 "p0":aggregate["fail"]/aggregate["valid"],
+            "characterization":{**sample,
                  "provenance":"actual local HTTP deliveries and declared database observer"}}
 
 

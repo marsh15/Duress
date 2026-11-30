@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from fastapi.testclient import TestClient
 
 from duress.api import Settings, create_app
@@ -77,6 +78,25 @@ def test_oversized_body_is_refused():
             headers={"content-type": "application/json"},
         )
     assert response.status_code == 413
+
+
+@pytest.mark.asyncio
+async def test_request_body_limit_counts_streamed_chunks(monkeypatch):
+    monkeypatch.setattr("duress.api.MAX_BODY_BYTES", 12)
+    app = create_app(Settings(root=ROOT))
+
+    async def stream(chunks):
+        for chunk in chunks:
+            yield chunk
+
+    async with AsyncClient(transport=ASGITransport(app), base_url="http://testserver") as http:
+        path = "/api/dna/unknown/replay"
+        headers = {"content-type": "application/json"}
+        small = await http.post(path, content=stream([b"{", b"}"]), headers=headers)
+        assert small.status_code == 404
+        large = await http.post(path, content=stream([b" " * 6, b" " * 6, b"{}"]), headers=headers)
+        assert large.status_code == 413
+        assert large.json() == {"detail": "body_too_large"}
 
 
 def test_real_replay_through_the_api(dna_artifact, monkeypatch, tmp_path):

@@ -26,7 +26,7 @@ def observed(monkeypatch):
     def use(app: FakeStaging) -> None:
         def fake_observe(contract, *, kind, database, schema, settled):
             return Snapshot(entities={"effects": app.snapshot_rows()}, available=True,
-                            valid=True, settled=settled)
+                            valid=True, settled=settled, provenance={"schema_fingerprint": "a" * 64})
 
         monkeypatch.setattr(observers, "observe", fake_observe)
 
@@ -50,6 +50,20 @@ async def test_attested_quiescence_allows_a_pass(tmp_path, observed):
     assert record["quiescence"]["before"]["outcome"] == "established"
     assert record["quiescence"]["after"]["outcome"] == "established"
     assert app.posts == ["/webhooks"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("quiescence", ["", QUIESCENCE_TABLE])
+async def test_staging_replay_blocks_delivery_after_schema_drift(tmp_path, observed, quiescence):
+    with FakeStaging("honest") as app:
+        observed(app)
+        project = load_staging(tmp_path / "project", app.origin, quiescence=quiescence)
+        project.expected_schema = "b" * 64
+        record = await trial(project, project.manifest.scenarios[0], tmp_path / "home")
+
+    assert record["verdict"]["status"] == "INCONCLUSIVE"
+    assert "replay_schema_incompatible" in record["verdict"]["reasons"]
+    assert app.posts == []
 
 
 @pytest.mark.asyncio

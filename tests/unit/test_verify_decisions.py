@@ -78,6 +78,7 @@ def test_candidate_size_uses_the_pre_declared_formula():
 def test_control_insufficient_valid():
     stats = control_decision(
         result(status="PASS", valid=2, fail=0, inconclusive=1, trials=3),
+        original=SIGNATURE,
         p0=1.0,
         required_valid=5,
     )
@@ -87,6 +88,7 @@ def test_control_insufficient_valid():
 def test_control_not_reproduced():
     stats = control_decision(
         result(status="PASS", valid=10, fail=0, inconclusive=0, trials=10),
+        original=SIGNATURE,
         p0=1.0,
         required_valid=5,
     )
@@ -94,7 +96,7 @@ def test_control_not_reproduced():
 
 
 def test_control_degraded():
-    # 6/10 same-signature failures is below p0/2 = 0.5.
+    # 6/10 matching failures clears p0/2 = 0.5.
     stats = control_decision(
         result(
             status="FAIL",
@@ -104,6 +106,7 @@ def test_control_degraded():
             trials=10,
             signature=SIGNATURE,
         ),
+        original=SIGNATURE,
         p0=1.0,
         required_valid=5,
     )
@@ -118,11 +121,23 @@ def test_control_degraded():
             trials=10,
             signature=SIGNATURE,
         ),
+        original=SIGNATURE,
         p0=1.0,
         required_valid=5,
     )
     assert stats["p_hat"] == 0.4
     assert stats["reason"] == "control_degraded"
+
+
+def test_control_different_failure_does_not_reproduce_original():
+    stats = control_decision(
+        result(status="FAIL", valid=5, fail=5, inconclusive=0, trials=5, signature=OTHER),
+        original=SIGNATURE,
+        p0=1.0,
+        required_valid=5,
+    )
+    assert stats["same_signature_failures"] == 0
+    assert stats["reason"] == "control_not_reproduced"
 
 
 def test_candidate_still_reproduces():

@@ -52,22 +52,76 @@ def load_investigation_record(workspace, investigation_id: str) -> dict[str, Any
     return showcase
 
 
+HISTORY_PAGE_SIZE = 50
+INVESTIGATION_SUMMARY_FIELDS = (
+    "investigation_id", "record_type", "created_at", "updated_at", "status",
+    "phase", "target_id", "mode_requested", "mode_effective", "fallback_reason",
+    "verdict", "dna_ids", "trials_used", "showcase",
+)
+
+
+def _investigation_summary(record: dict[str, Any]) -> dict[str, Any]:
+    return {key: record[key] for key in INVESTIGATION_SUMMARY_FIELDS if key in record}
+
+
+def _indexed_investigation(path: Path) -> dict[str, Any] | None:
+    if path.is_symlink():
+        return None
+    stat = path.stat()
+    fingerprint = [stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns]
+    index = path.parent / ".index"
+    if index.is_symlink():
+        record = read_record(path.parent, path.stem)
+        return _investigation_summary(record) if record.get("investigation_id") == path.stem else None
+    try:
+        entry = read_record(index, path.stem)
+        summary = entry.get("summary")
+        if (
+            entry.get("source") == fingerprint
+            and isinstance(summary, dict)
+            and summary.get("investigation_id") == path.stem
+        ):
+            return summary
+    except FileNotFoundError:
+        pass
+    record = read_record(path.parent, path.stem)
+    if record.get("investigation_id") != path.stem:
+        return None
+    summary = _investigation_summary(record)
+    try:
+        atomic_write_json(index / path.name, {"source": fingerprint, "summary": summary})
+    except OSError:
+        pass  # The cache is optional, including in a read-only workspace.
+    return summary
+
+
 def investigation_index(workspace) -> list[dict[str, Any]]:
     items = []
     for path in (workspace.home / "investigations").glob("*.json"):
         try:
-            record = read_record(path.parent, path.stem)
-            if record.get("investigation_id") == path.stem:
-                items.append(record)
-        except FileNotFoundError:
+            summary = _indexed_investigation(path)
+            if summary is not None:
+                items.append(summary)
+        except OSError:
             continue
     try:
         showcase = read_record(workspace.root / "showcase", "investigation")
-        if all(item["investigation_id"] != showcase.get("investigation_id") for item in items):
-            items.append(showcase)
+        if showcase.get("investigation_id") and all(
+            item["investigation_id"] != showcase["investigation_id"] for item in items
+        ):
+            items.append(_investigation_summary(showcase))
     except FileNotFoundError:
         pass
-    return sorted(items, key=lambda item: str(item.get("created_at", "")), reverse=True)
+    return sorted(
+        items, key=lambda item: (str(item.get("created_at", "")), item["investigation_id"]),
+        reverse=True,
+    )
+
+
+def investigation_page(workspace, *, offset: int, limit: int) -> tuple[list[dict[str, Any]], int | None]:
+    index = investigation_index(workspace)
+    end = offset + limit
+    return index[offset:end], end if end < len(index) else None
 
 
 def save_operation_record(workspace, *, kind: str, payload: dict[str, Any], **context) -> str:

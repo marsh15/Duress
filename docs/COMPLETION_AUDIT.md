@@ -82,3 +82,29 @@ deployment is part of this pass; the owner-only and hosted limitations above rem
   a fresh environment and returned PASS in all five fixed-reference S1 trials.
   The full non-browser invocation was interrupted, and the updated GitHub Actions
   workflow has yet to run on a GitHub runner.
+
+## Repository review follow-up
+
+- Bundled fix verification now counts control failures against the signature
+  recorded in the Failure DNA. A run that reproduces only a different failure
+  stops with INCONCLUSIVE before candidate execution.
+- Managed pidfiles record the supervisor's process identity. Sweeps preserve
+  live supervisors' groups and keep unresolved records when a live group's
+  leader cannot be verified. If settlement requires force-killing descendants,
+  the trial records forced settlement even when the leader exited normally.
+- Staging replay checks the prepared schema fingerprint before delivery.
+  Quiescence includes the schema in the stable observation and applies one
+  deadline to the attestations, state reads, and intervals.
+- The API applies its write-body limit before JSON parsing. Simultaneous
+  record writers use distinct temporary files before atomic replacement.
+
+The freeze manifest includes the refreshed implementation hashes. The
+bundled DNA format and `exec@1` dispatcher remain compatible with the retained
+showcase. External Failure DNA records the exact implementation digest, so
+replay uses the originating build or a fresh artifact from the corrected build.
+
+## Repository review closure
+
+Bundled preflight now validates nested Failure DNA fields before using them. External DNA measures the reproduced signature using its matching observations. The staging quiescence reader stops at the response-byte limit. These checks change the runtime implementation fingerprint without changing the bundled digest format or dispatcher.
+
+Bundled startup recovery checks job ownership, investigation history pages cached summaries, and wheel resources are separate from writable state. API quotas use the server-resolved peer address and expire inactive keys.

@@ -2,7 +2,7 @@
 {% block title %}Operation {{ view.id }} · Duress{% endblock %}
 {% block content %}
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Workbench</a><span aria-hidden="true">/</span><a href="/dna">Failure DNA</a><span aria-hidden="true">/</span><span>Operation</span></nav>
-<header class="page-heading"><div><p class="eyebrow">Saved operation result · {{ view.kind|replace('_', ' ') }}</p><h1>{{ view.outcome|replace('_', ' ')|title }}</h1><p class="heading-detail">{{ view.id }}{% if view.created_at %} <span aria-hidden="true">/</span> {{ view.created_at }}{% endif %}</p></div>{% if view.dna_id %}<a class="button button-secondary" href="/dna/{{ view.dna_id }}">Open source DNA</a>{% endif %}</header>
+<header class="page-heading"><div><h1>{{ view.outcome|replace('_', ' ')|title }}</h1><p class="page-meta">Saved operation result · {{ view.kind|replace('_', ' ') }}</p><p class="heading-detail">{{ view.id }}{% if view.created_at %} <span aria-hidden="true">/</span> {{ view.created_at }}{% endif %}</p></div>{% if view.dna_id %}<a class="button button-secondary" href="/dna/{{ view.dna_id }}">Open source DNA</a>{% endif %}</header>
 
 <section class="status-band status-band--{{ view.outcome|lower|replace('_', '-') }}" aria-labelledby="operation-state-title">
   <div class="status-copy"><span class="status-glyph" aria-hidden="true">{% if view.outcome|upper in ['VERIFIED', 'NOT_REPRODUCED'] %}✓{% elif view.outcome|upper in ['FAIL', 'REPRODUCED', 'NOT_VERIFIED', 'DIFFERENT_FAILURE', 'REJECTED'] %}!{% else %}·{% endif %}</span><div><h2 id="operation-state-title">{{ view.outcome|replace('_', ' ') }}</h2><p>{{ view.kind|replace('_', ' ')|title }} result retained for review</p></div></div>
@@ -11,7 +11,7 @@
 
 {% if view.reason %}<aside class="notice notice-orange"><strong>Result reason</strong><span>{{ view.reason|replace('_', ' ') }}</span></aside>{% endif %}
 <section class="content-section operation-stats" aria-labelledby="operation-stats-title">
-  <div class="section-heading compact-heading"><div><p class="eyebrow">Returned counts</p><h2 id="operation-stats-title">Operation summary</h2></div></div>
+  <div class="section-heading compact-heading"><div><h2 id="operation-stats-title">Operation summary</h2></div></div>
   {% if view.control or view.candidate %}
   <div class="verify-count-grid">
     {% for label, stage in [('Vulnerable control', view.control), ('Candidate', view.candidate)] %}

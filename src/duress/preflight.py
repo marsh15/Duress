@@ -9,7 +9,6 @@ README and DECISIONS.
 from __future__ import annotations
 
 import os
-import sqlite3
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -18,7 +17,7 @@ from typing import Any
 
 from . import dna, semantics
 from . import limits as limits_module
-from .invariants import MEMBERS, member_by_id
+from .invariants import MEMBERS
 from .models import (
     BuiltScenario,
     DnaDocument,
@@ -64,6 +63,44 @@ def _reject(reason: str, detail: str = "") -> PreflightOutcome:
     return PreflightOutcome(rejected=PreflightRejected(reason=reason, detail=detail))
 
 
+def _shape_problem(document: DnaDocument) -> str | None:
+    reproducer = document.reproducer
+    for key in ("expectation", "invariant_pack", "execution_semantics", "target_contract", "signing", "seed"):
+        if not isinstance(reproducer.get(key), dict):
+            return f"{key} must be an object"
+    if not isinstance(reproducer["target_contract"].get("process"), dict):
+        return "target_contract.process must be an object"
+    roles = reproducer["seed"].get("roles")
+    if not isinstance(roles, dict) or any(not isinstance(value, str) for value in roles.values()):
+        return "seed.roles must map role names to string identifiers"
+    tables = reproducer["seed"].get("tables")
+    if tables is not None and not isinstance(tables, dict):
+        return "seed.tables must be an object"
+    fixtures = reproducer.get("provider_fixtures", [])
+    if not isinstance(fixtures, list) or any(
+        not isinstance(item, dict) or not isinstance(item.get("id"), str) for item in fixtures
+    ):
+        return "provider_fixtures must contain objects with string identifiers"
+    provenance = document.provenance_scenario
+    if (
+        not isinstance(provenance.get("template_id", ""), str)
+        or type(provenance.get("template_version", 1)) is not int
+        or not isinstance(provenance.get("params", {}), dict)
+    ):
+        return "invalid scenario provenance"
+    p0 = document.characterization.get("p0", 0)
+    if type(p0) not in (int, float) or not 0 <= p0 <= 1:
+        return "characterization.p0 must be a rate between 0 and 1"
+    conditions = document.characterization.get("release_conditions", {})
+    if not isinstance(conditions, dict):
+        return "characterization.release_conditions must be an object"
+    try:
+        document.signature()
+    except (KeyError, ValueError):
+        return "invalid failure_signature"
+    return None
+
+
 def _canonical_member_map(pack: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {
         f"{member.get('id')}@{member.get('version')}": member
@@ -105,7 +142,7 @@ def _local_expectation(document: DnaDocument, profile: TargetProfile):
     for template_id, params in attempts:
         try:
             built = build_scenario(template_id, params, roles, seed)
-        except (KeyError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             continue
         if built.expectation.id == wanted_id:
             return built.expectation
@@ -116,7 +153,7 @@ def _check_expectation(document: DnaDocument, profile: TargetProfile) -> Preflig
     embedded = document.reproducer.get("expectation") or {}
     definition = embedded.get("definition")
     claimed = embedded.get("definition_sha256")
-    if not isinstance(definition, dict) or not isinstance(claimed, str):
+    if not isinstance(embedded.get("id"), str) or not isinstance(definition, dict) or not isinstance(claimed, str):
         return _reject("tampered:expectation", "expectation definition missing")
     if canonical_sha256(definition) != claimed:
         return _reject("tampered:expectation", "definition does not hash to its claim")
@@ -138,7 +175,7 @@ def _check_expectation(document: DnaDocument, profile: TargetProfile) -> Preflig
 def _check_invariant_pack(document: DnaDocument) -> PreflightOutcome | None:
     embedded = document.reproducer.get("invariant_pack") or {}
     members = embedded.get("members")
-    if not isinstance(members, list) or not members:
+    if not isinstance(members, list) or not members or any(not isinstance(member, dict) for member in members):
         return _reject("tampered:invariant_pack", "pack members missing")
 
     identities: list[str] = []
@@ -165,6 +202,8 @@ def _check_invariant_pack(document: DnaDocument) -> PreflightOutcome | None:
         )
 
     embedded_map = _canonical_member_map(embedded)
+    if len(embedded_map) != len(members):
+        return _reject("tampered:invariant_pack", "duplicate pack member")
     local_map = _canonical_member_map(local_pack)
     for key, local_member in local_map.items():
         if key not in embedded_map:
@@ -275,11 +314,18 @@ def preflight_payload(
         return _reject("invalid:document", f"{type(exc).__name__}: {exc}")
 
     reproducer = document.reproducer
-    actual = canonical_sha256(reproducer)
+    try:
+        actual = canonical_sha256(reproducer)
+    except (ValueError, RecursionError) as exc:
+        return _reject("invalid:document", str(exc))
     if actual != document.reproducer_sha256:
         return _reject("tampered:digest", f"reproducer hashes to {actual[:16]}")
     if not actual.startswith(document.dna_id) or document.dna_id != actual[:16]:
         return _reject("tampered:digest", "dna_id is not the digest prefix")
+
+    problem = _shape_problem(document)
+    if problem is not None:
+        return _reject("invalid:document", problem)
 
     rejected = _check_expectation(document, profile)
     if rejected:
@@ -314,9 +360,12 @@ def preflight_payload(
     except (KeyError, ValueError) as exc:
         return _reject("secret_unresolved", str(exc))
 
-    scenario = dna.scenario_from_document(document, profile)
-    if document.reproducer.get("release_condition") not in {"parties", "timeout", "none"}:
+    if document.reproducer.get("release_condition") not in ("parties", "timeout", "none"):
         return _reject("invalid:schedule", "release_condition is not defined")
+    try:
+        scenario = dna.scenario_from_document(document, profile)
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        return _reject("invalid:document", str(exc))
     if set(document.reproducer["seed"]["roles"]) != set(scenario.roles):
         return _reject("invalid:document", "seed roles were altered")
     if document.reproducer.get("domain") != dna.DOMAIN:

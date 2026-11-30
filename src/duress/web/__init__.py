@@ -12,9 +12,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
+
+from ..records import HISTORY_PAGE_SIZE, investigation_page as history_page
 
 _PACKAGE = Path(__file__).resolve().parent
 _TEMPLATES = _PACKAGE / "templates"
@@ -466,12 +468,6 @@ def _showcase_context(workspace: Any) -> dict[str, Any] | None:
     }
 
 
-def _investigation_records(workspace: Any) -> list[dict[str, Any]]:
-    from ..records import investigation_index
-
-    return investigation_index(workspace)
-
-
 def _target_views(workspace: Any) -> list[dict[str, Any]]:
     registry = getattr(workspace, "registry", None)
     if registry is None:
@@ -576,7 +572,11 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
     async def home(request: Request) -> Response:
         store = workspace()
         recent_findings = []
-        for record in _investigation_records(store)[:8]:
+        summaries, _ = history_page(store, offset=0, limit=8)
+        for summary in summaries:
+            record = _load_investigation(store, summary["investigation_id"])
+            if record is None:
+                continue
             for finding in _investigation_view(record)["findings"][:3]:
                 recent_findings.append({**finding,
                     "investigation_id": record["investigation_id"],
@@ -601,15 +601,18 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
         )
 
     @router.get("/investigations", response_class=HTMLResponse, include_in_schema=False)
-    async def investigation_history(request: Request) -> Response:
+    async def investigation_history(request: Request, offset: int = Query(0, ge=0)) -> Response:
         from ..llm import LlmConfig
 
         store = workspace()
+        records, next_offset = history_page(store, offset=offset, limit=HISTORY_PAGE_SIZE)
         return HTMLResponse(
             _render(
                 "investigations.html",
                 request=request,
-                records=_investigation_records(store),
+                records=records,
+                previous_offset=max(0, offset - HISTORY_PAGE_SIZE) if offset else None,
+                next_offset=next_offset,
                 capabilities={"live_available": LlmConfig.from_env() is not None,
                               "targets": _target_views(store)},
             )

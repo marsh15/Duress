@@ -78,7 +78,7 @@ QUIESCENCE_TABLE = """\
 path = "/duress/quiescence"
 stable_reads = 3
 interval_ms = 20
-timeout_ms = 600
+timeout_ms = 2000
 """
 
 

@@ -238,9 +238,9 @@ def test_build_messages_is_deterministic_and_shaped(profile, bundle, roles):
 
 def test_build_messages_leaks_no_absolute_paths(profile, bundle, roles):
     text = json.dumps(build_messages(profile, bundle, roles))
-    assert str(profile.target_dir) not in text
-    assert str(profile.cwd) not in text
-    assert str(Path.home()) not in text
+    # Match directory prefixes, so a checkout at /app does not trip on "vulnerable/app.py".
+    for directory in (profile.target_dir, profile.cwd, Path.home()):
+        assert str(directory).rstrip("/") + "/" not in text
     assert "/Users/" not in text
 
 
@@ -838,12 +838,12 @@ def test_template_explanation_is_data_only_and_deterministic():
     assert text == template_explanation(results)
     assert text.splitlines() == [
         f"{S3_ID} failed: INV-1@1 duplicate_fulfilment on order:A in 4/5 valid trials.",
-        "2 scenarios passed, 1 inconclusive, 1 failed of 4 run.",
+        "Of 4 scenarios run, 2 passed, 1 inconclusive and 1 failed.",
     ]
 
 
 def test_template_explanation_without_failures_or_signature():
-    assert template_explanation([]) == "0 scenarios passed, 0 inconclusive, 0 failed of 0 run."
+    assert template_explanation([]) == "Of 0 scenarios run, 0 passed, 0 inconclusive and 0 failed."
     text = template_explanation([_result("S1", "FAIL", fail=1)])
     assert text.splitlines()[0] == "S1 failed: no signature in 1/5 valid trials."
 

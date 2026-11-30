@@ -10,13 +10,16 @@ from __future__ import annotations
 import hmac
 import os
 import time
-from collections import defaultdict, deque
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
 from . import limits as limits_module
@@ -29,6 +32,56 @@ from .records import (
 MAX_BODY_BYTES = 1_000_000
 
 
+class LimitRequestBody:
+    """Bound write request bodies before FastAPI parses them."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        too_large = JSONResponse(status_code=413, content={"detail": "body_too_large"})
+        try:
+            length = int(Headers(scope=scope).get("content-length", ""))
+        except ValueError:
+            length = 0
+        if length > MAX_BODY_BYTES:
+            await too_large(scope, receive, send)
+            return
+        if scope["method"] not in {"POST", "PUT", "PATCH", "DELETE"}:
+            await self.app(scope, receive, send)
+            return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > MAX_BODY_BYTES:
+                await too_large(scope, receive, send)
+                return
+            body.extend(chunk)
+            if not message.get("more_body"):
+                break
+
+        body_pending = True
+
+        async def receive_body():
+            nonlocal body_pending
+            if body_pending:
+                body_pending = False
+                complete = bytes(body)
+                body.clear()
+                return {"type": "http.request", "body": complete, "more_body": False}
+            return await receive()
+
+        await self.app(scope, receive_body, send)
+
+
 # --------------------------------------------------------------------------- #
 # Settings and limits
 # --------------------------------------------------------------------------- #
@@ -39,7 +92,7 @@ class Settings:
     root: Path | None = None
     per_ip_per_hour: int = limits_module.HOSTED_PER_IP_PER_HOUR
     per_day: int = limits_module.HOSTED_PER_DAY
-    clock: Callable[[], float] = time.time
+    clock: Callable[[], float] = time.monotonic
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -55,22 +108,32 @@ class RateLimiter:
     per_ip_per_hour: int
     per_day: int
     clock: Callable[[], float]
-    hour: dict[str, deque[float]] = field(default_factory=lambda: defaultdict(deque))
-    day: dict[str, deque[float]] = field(default_factory=lambda: defaultdict(deque))
+    hour: dict[str, deque[float]] = field(default_factory=dict)
+    day: dict[str, deque[float]] = field(default_factory=dict)
+    next_cleanup: float = float("-inf")
 
     def allow(self, key: str, *, consume: bool = True) -> bool:
         now = self.clock()
-        for bucket, window in ((self.hour, 3600.0), (self.day, 86400.0)):
-            entries = bucket[key]
-            while entries and now - entries[0] > window:
-                entries.popleft()
-        if len(self.hour[key]) >= self.per_ip_per_hour:
-            return False
-        if len(self.day[key]) >= self.per_day:
+        for bucket, window, quota in (
+            (self.hour, 3600.0, self.per_ip_per_hour),
+            (self.day, 86400.0, self.per_day),
+        ):
+            if now >= self.next_cleanup:
+                for inactive in [name for name, dates in bucket.items() if now - dates[-1] >= window]:
+                    del bucket[inactive]
+            dates = bucket.get(key)
+            if dates is not None:
+                while dates and now - dates[0] >= window:
+                    dates.popleft()
+                if not dates:
+                    del bucket[key]
+        if now >= self.next_cleanup:
+            self.next_cleanup = now + 60.0
+        if len(self.hour.get(key, ())) >= self.per_ip_per_hour or len(self.day.get(key, ())) >= self.per_day:
             return False
         if consume:
-            self.hour[key].append(now)
-            self.day[key].append(now)
+            self.hour.setdefault(key, deque()).append(now)
+            self.day.setdefault(key, deque()).append(now)
         return True
 
 
@@ -120,6 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         description="Put your integrations under pressure. Keep the proof.",
     )
+    app.add_middleware(LimitRequestBody)
     rate = RateLimiter(settings.per_ip_per_hour, settings.per_day, settings.clock)
     gate = OperationGate()
     # Tests and operators can inspect admission state; they still cannot bypass
@@ -145,27 +209,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not provided or not hmac.compare_digest(provided, settings.token):
             raise HTTPException(status_code=401, detail="token_required")
 
-    def client_key(request: Request) -> str:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
-        return request.client.host if request.client else "unknown"
-
-    @app.middleware("http")
-    async def limit_body(request: Request, call_next):
-        length = request.headers.get("content-length")
-        if length:
-            try:
-                if int(length) > MAX_BODY_BYTES:
-                    from fastapi.responses import JSONResponse
-
-                    return JSONResponse(status_code=413, content={"detail": "body_too_large"})
-            except ValueError:
-                pass
-        return await call_next(request)
-
     def begin_operation(request: Request) -> None:
-        key = client_key(request)
+        # The server resolves proxy headers only for explicitly trusted peers.
+        key = request.client.host if request.client else "unknown"
         if not rate.allow(key, consume=False):
             raise HTTPException(status_code=429, detail="rate_limited")
         if not gate.acquire():

@@ -150,10 +150,39 @@
     });
     const disclosure = index.closest('details');
     disclosure.hidden = !index.childElementCount;
+    // Each stop shows its section's share of the record.
+    const links = [...index.querySelectorAll('a')];
+    const heights = links.map(a => document.getElementById(a.hash.slice(1))?.closest('section')?.offsetHeight || 0);
+    const longest = Math.max(1, ...heights);
+    links.forEach((a, i) => a.style.setProperty('--extent', (heights[i] / longest).toFixed(3)));
+    observeSections(links);
   });
+  // The rail follows the reader: the stop for the section in view is current.
+  let spy;
+  const observeSections = links => {
+    spy?.disconnect();
+    if (!('IntersectionObserver' in window) || !links.length) return;
+    const byId = new Map(links.map(a => [a.hash.slice(1), a]));
+    spy = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (!visible) return;
+      const id = visible.target.querySelector('[id]')?.id || visible.target.getAttribute('aria-labelledby');
+      const current = byId.get(visible.target.getAttribute('aria-labelledby')) || byId.get(id);
+      if (!current) return;
+      links.forEach(a => a === current ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current'));
+      current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, { rootMargin: '-120px 0px -60% 0px' });
+    links.forEach(a => { const s = document.getElementById(a.hash.slice(1))?.closest('section'); if (s) spy.observe(s); });
+  };
   const compactIndex = matchMedia('(max-width: 680px)');
   const sizeIndexes = () => document.querySelectorAll('[data-section-disclosure]').forEach(details => { details.open = !compactIndex.matches; });
   compactIndex.addEventListener('change', sizeIndexes);
+  // Keep the current stop of the route line in view on narrow screens.
+  const showCurrentStop = () => document.querySelectorAll('.phase-rail').forEach(rail => {
+    const current = rail.querySelector('[aria-current]');
+    if (current && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = current.offsetLeft - rail.clientWidth + current.offsetWidth + 16;
+  });
+  showCurrentStop(); document.addEventListener('htmx:afterSwap', showCurrentStop);
   initializeIndexes(); sizeIndexes();
   document.addEventListener('htmx:afterSwap', initializeIndexes);
   window.addEventListener('hashchange', () => {
@@ -191,7 +220,31 @@
         bar.style.left = `${span > 0 ? (starts[i] - start) / span * 100 : 0}%`;
         bar.style.width = `${span > 0 ? (ends[i] - starts[i]) / span * 100 : 0}%`;
       });
-      timeline.querySelector('.timing-scale').textContent = `Relative axis: 0 → ${(span * 1000).toFixed(2)} ms from the earliest retained attempt.`;
+      const scale = timeline.querySelector('.timing-scale');
+      scale.textContent = `Relative axis: 0 → ${(span * 1000).toFixed(2)} ms from the earliest retained attempt.`;
+      if (span <= 0) return;
+      // Timetable axis: quarter ticks in measured milliseconds.
+      const axis = document.createElement('div'); axis.className = 'timetable-axis'; axis.setAttribute('aria-hidden', 'true');
+      const ticks = document.createElement('div'); ticks.className = 'axis-ticks';
+      [0, .25, .5, .75, 1].forEach(f => {
+        const label = document.createElement('span'); label.style.left = `${f * 100}%`; label.textContent = `${(span * f * 1000).toFixed(f ? 1 : 0)} ms`;
+        const mark = document.createElement('i'); mark.style.left = `${f * 100}%`;
+        ticks.append(label, mark);
+      });
+      axis.append(document.createElement('span'), ticks, document.createElement('span'));
+      lanes[0].before(axis);
+      // The window in which every retained attempt was in flight at once.
+      const overlapStart = Math.max(...starts); const overlapEnd = Math.min(...ends);
+      if (lanes.length > 1 && overlapEnd > overlapStart) {
+        lanes.forEach(lane => {
+          const band = document.createElement('span'); band.className = 'attempt-overlap';
+          band.style.left = `${(overlapStart - start) / span * 100}%`; band.style.width = `${(overlapEnd - overlapStart) / span * 100}%`;
+          lane.querySelector('.attempt-track').append(band);
+        });
+        const note = document.createElement('strong');
+        note.textContent = ` All ${lanes.length} attempts were in flight together for ${((overlapEnd - overlapStart) * 1000).toFixed(2)} ms (shaded), from retained timings.`;
+        scale.append(note);
+      }
     });
   }
   initializeTimelines(document);
@@ -239,12 +292,12 @@
         title.textContent = 'Continue your reliability investigation.';
         const intro = document.querySelector('#workspace-get-started');
         intro.classList.add('returning-workspace');
-        intro.querySelector(':scope > p:not(.eyebrow)').textContent = 'Inspect a saved investigation, or open a registered project to run its scenarios and check business effects.';
+        intro.querySelector(':scope > p:not(.page-meta)').textContent = 'Inspect a saved investigation, or open a registered project to run its scenarios and check business effects.';
         const action = intro.querySelector('.inline-actions a');
         action.textContent = 'Open projects'; action.href = '/projects';
       }
       const label = document.querySelector('#workspace-welcome-label');
-      if (label) label.textContent = `${projects.length} registered project${projects.length === 1 ? '' : 's'} in this workspace`;
+      if (label) { label.textContent = `${projects.length} registered project${projects.length === 1 ? '' : 's'} in this workspace`; label.hidden = false; }
     }
   } catch (_) {
     readiness?.replaceChildren(); row('Server', 'Readiness unavailable. Reload to retry.');

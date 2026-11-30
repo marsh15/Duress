@@ -20,13 +20,14 @@ from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from typing import Any, Callable, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from . import limits as limits_module
 from . import services
 from .orchestrator import MODES, initial_record, investigation_path, investigation_wall_s
-from .store import atomic_write_json
+from .records import HISTORY_PAGE_SIZE
+from .store import atomic_write_json, current_process_owner, process_is_same_owner
 
 RECORD_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
@@ -146,11 +147,19 @@ def install_backend_routes(
 
             for directory in ("investigations", "reductions", "differentials"):
                 for path in (store.home / directory).glob("*.json"):
+                    if path.is_symlink():
+                        continue
                     try:
                         record = read_json(path)
                     except (OSError, ValueError):
                         continue
-                    if isinstance(record, dict) and record.get("status") in {"queued", "running"}:
+                    if isinstance(record, dict) and record.get("status") in ("queued", "running"):
+                        owner = record.get("owner")
+                        if "owner" in record and (
+                            not isinstance(owner, dict)
+                            or process_is_same_owner(owner.get("pid"), owner.get("start_time")) is not False
+                        ):
+                            continue
                         record.update(status="failed", error="interrupted_by_restart", updated_at=_now())
                         atomic_write_json(path, record)
             try:
@@ -248,9 +257,14 @@ def install_backend_routes(
         )
 
     @app.get("/api/investigations")
-    def investigation_index() -> dict[str, Any]:
+    def investigation_index(
+        offset: int = Query(0, ge=0),
+        limit: int = Query(HISTORY_PAGE_SIZE, ge=1, le=100),
+    ) -> dict[str, Any]:
+        items, next_offset = services.investigation_list(workspace(), offset=offset, limit=limit)
         return {
-            "items": services.investigation_list(workspace()),
+            "items": items,
+            "next_offset": next_offset,
             "modes": list(MODES),
             "creation_available": True,
         }
@@ -323,6 +337,7 @@ def install_backend_routes(
                     "record_type": "reduction",
                     "reduction_id": reduction_id,
                     "status": "queued",
+                    "owner": current_process_owner(),
                     "original_dna_id": dna_id,
                     "target_id": target_id,
                     "created_at": _now(),
@@ -405,6 +420,7 @@ def install_backend_routes(
             "record_type": "differential",
             "differential_id": differential_id,
             "status": "queued",
+            "owner": current_process_owner(),
             "created_at": _now(),
         }
         try:

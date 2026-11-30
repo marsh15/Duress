@@ -5,13 +5,38 @@ from __future__ import annotations
 import socket
 import time
 
+import httpx
 import pytest
 
 from duress.external.contract import Snapshot
-from duress.external.quiescence import await_quiescence
+from duress.external.quiescence import MAX_ATTESTATION_BYTES, _attest, await_quiescence
 from tests.unit.staging_support import QUIESCENCE_TABLE, FakeStaging, load_staging
 
 ROWS = [{"id": 1, "entity": "owned"}]
+
+
+@pytest.mark.asyncio
+async def test_probe_stops_reading_at_the_byte_limit():
+    class ProbeBody(httpx.AsyncByteStream):
+        closed = False
+
+        async def __aiter__(self):
+            yield b" " * MAX_ATTESTATION_BYTES
+            yield b" "
+            pytest.fail("the probe read past its byte limit")
+
+        async def aclose(self):
+            self.closed = True
+
+    stream = ProbeBody()
+
+    def handle(request):
+        assert request.headers["accept-encoding"] == "identity"
+        return httpx.Response(200, stream=stream)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        assert await _attest(client, "http://staging.invalid/probe", {}) == (False, "quiescence_not_attested")
+    assert stream.closed
 
 
 def settled_snapshot(rows=ROWS, *, available=True, valid=True) -> Snapshot:
@@ -56,7 +81,7 @@ async def test_http_2xx_without_attestation_never_establishes(tmp_path):
 @pytest.mark.asyncio
 async def test_missing_probe_endpoint_is_reported_as_unavailable_immediately(tmp_path):
     # A generous 5s budget: returning well inside it shows the probe did not wait it out.
-    slow_budget = QUIESCENCE_TABLE.replace("timeout_ms = 600", "timeout_ms = 5000")
+    slow_budget = QUIESCENCE_TABLE.replace("timeout_ms = 2000", "timeout_ms = 5000")
     with FakeStaging("missing") as app:
         project = load_staging(tmp_path, app.origin, quiescence=slow_budget)
         read, calls = counting_reader()
@@ -100,6 +125,29 @@ async def test_state_that_keeps_changing_is_unstable_and_bounded(tmp_path):
     assert not outcome.established
     assert outcome.reason == "quiescence_state_unstable"
     assert elapsed < 3.0, "the probe must respect its timeout_ms bound"
+
+
+@pytest.mark.asyncio
+async def test_last_stable_read_has_to_finish_inside_the_deadline(tmp_path, monkeypatch):
+    def attest(request):
+        return httpx.Response(200, json={"quiescent": True, "nonce": request.url.params["nonce"]})
+
+    monkeypatch.setattr("duress.external.quiescence.transport", lambda project: httpx.MockTransport(attest))
+    short_window = QUIESCENCE_TABLE.replace("timeout_ms = 2000", "timeout_ms = 350")
+    project = load_staging(tmp_path, "http://127.0.0.1:9", quiescence=short_window)
+    read, calls = counting_reader()
+
+    def slow_third_read():
+        snapshot = read()
+        if calls["reads"] == 3:
+            time.sleep(0.5)
+        return snapshot
+
+    outcome = await await_quiescence(project, slow_third_read, {})
+
+    assert calls["reads"] == 3
+    assert not outcome.established
+    assert outcome.evidence["reads"] == 2
 
 
 @pytest.mark.asyncio

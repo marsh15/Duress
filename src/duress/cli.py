@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from contextlib import contextmanager
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -39,10 +39,7 @@ VERIFY_CODES = {"VERIFIED": 0, "NOT_VERIFIED": 1, "INCONCLUSIVE": 2, "REJECTED":
 
 
 def _workspace() -> Workspace:
-    workspace = Workspace.discover(Path.cwd())
-    # Resource discovery can resolve an installed wheel or DURESS_ROOT while
-    # runtime records remain in the invoking directory (or DURESS_HOME).
-    return replace(workspace, root=workspace.registry.root)
+    return Workspace.discover(Path.cwd())
 
 
 @contextmanager
@@ -486,18 +483,20 @@ def differential_command(
 
 @app.command("sweep")
 def sweep_command() -> None:
-    """Kill process groups recorded by earlier trials whose start time matches."""
+    """Reap abandoned trial groups whose process identity can be verified."""
     result = sweep(_workspace().home)
     for info in result.killed:
         typer.echo(f"killed pgid={info.pgid} instance={info.instance}")
     for info in result.stale:
         typer.echo(f"stale  pgid={info.pgid} instance={info.instance}")
+    for info in result.active:
+        typer.echo(f"active pgid={info.pgid} instance={info.instance} (supervisor still running)")
     for info in result.unresolved:
         typer.echo(
             f"unresolved pgid={info.pgid} instance={info.instance} "
             "(still alive; pidfile kept)"
         )
-    if not result.killed and not result.stale and not result.unresolved:
+    if not result.killed and not result.stale and not result.unresolved and not result.active:
         typer.echo("nothing to sweep")
     if result.unresolved:
         # A process group that will not die is an operational failure, not a clean sweep.
@@ -514,7 +513,10 @@ def serve_command(
 
     from .api import create_app
 
-    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+    uvicorn.run(
+        create_app(), host=host, port=port, log_level="info",
+        forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", ""),
+    )
 
 
 @app.command("report")

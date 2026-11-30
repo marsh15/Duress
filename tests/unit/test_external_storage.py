@@ -124,6 +124,7 @@ def test_symlinked_record_and_kind_directory_are_never_followed(tmp_path):
 def test_reconcile_interrupts_only_proven_orphans_and_preserves_live_work(tmp_path, monkeypatch):
     owner_times = {os.getpid(): "start-one"}
     monkeypatch.setattr(storage, "process_start_time", lambda pid: owner_times.get(pid))
+    monkeypatch.setattr("duress.store.process_start_time", lambda pid: owner_times.get(pid))
     store = ProjectStore("reconcile", tmp_path / "state")
     store.save("investigations", {"status": "running", "step": 1}, "live")
     store.save("investigations", {"status": "running", "step": 2}, "orphan")

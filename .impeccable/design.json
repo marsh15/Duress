@@ -1,0 +1,1202 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T14:12:59+00:00",
+  "title": "Design System: Duress",
+  "extensions": {
+    "colorMeta": {
+      "rail-blue": {
+        "role": "primary",
+        "displayName": "Rail Blue",
+        "canonical": "oklch(26.8% 0.088 261.5)",
+        "cssVariable": "--bg-sidebar",
+        "theme": "dark",
+        "tonalRamp": [
+          "#060B15",
+          "#19253A",
+          "#304262",
+          "#48618E",
+          "#6883B2",
+          "#90A6CC",
+          "#BACAE5",
+          "#E6EFFE"
+        ]
+      },
+      "rail-text": {
+        "role": "primary",
+        "displayName": "Rail Text",
+        "canonical": "oklch(94.4% 0.018 261.3)",
+        "cssVariable": "--rail-text",
+        "theme": "dark",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3E4249",
+          "#5C616B",
+          "#7D838C",
+          "#A1A5AD",
+          "#C6C9CF",
+          "#EDEEF2"
+        ]
+      },
+      "rail-muted": {
+        "role": "primary",
+        "displayName": "Rail Muted",
+        "canonical": "oklch(76.3% 0.055 261.6)",
+        "cssVariable": "--rail-muted",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080B12",
+          "#1E2532",
+          "#374256",
+          "#52627E",
+          "#7283A1",
+          "#98A6BD",
+          "#C0CADB",
+          "#E9EFF9"
+        ]
+      },
+      "rail-line": {
+        "role": "primary",
+        "displayName": "Rail Line",
+        "canonical": "oklch(35.7% 0.100 261.1)",
+        "cssVariable": "--rail-line",
+        "theme": "dark",
+        "tonalRamp": [
+          "#050B17",
+          "#17253C",
+          "#2D4267",
+          "#446194",
+          "#6483B8",
+          "#8DA6D1",
+          "#B8CAE9",
+          "#E6EFFF"
+        ]
+      },
+      "rail-hover": {
+        "role": "primary",
+        "displayName": "Rail Hover",
+        "canonical": "oklch(32.4% 0.108 261.8)",
+        "cssVariable": "--rail-hover",
+        "theme": "dark",
+        "tonalRamp": [
+          "#050B17",
+          "#17253E",
+          "#2C4169",
+          "#426098",
+          "#6282BC",
+          "#8CA6D4",
+          "#B7CAEC",
+          "#E6EFFE"
+        ]
+      },
+      "rail-plate": {
+        "role": "primary",
+        "displayName": "Rail Plate",
+        "canonical": "oklch(95.6% 0.011 256.7)",
+        "cssVariable": "--rail-plate",
+        "theme": "dark",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232528",
+          "#3F4246",
+          "#5E6267",
+          "#7F8388",
+          "#A2A5AA",
+          "#C7C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "rail-plate-text": {
+        "role": "primary",
+        "displayName": "Rail Plate Text",
+        "canonical": "oklch(26.8% 0.088 261.5)",
+        "cssVariable": "--rail-plate-text",
+        "theme": "dark",
+        "tonalRamp": [
+          "#060B15",
+          "#19253A",
+          "#304262",
+          "#48618E",
+          "#6883B2",
+          "#90A6CC",
+          "#BACAE5",
+          "#E6EFFE"
+        ]
+      },
+      "signal-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "oklch(74.7% 0.131 258.6)",
+        "cssVariable": "--accent (also --info)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#030B1A",
+          "#112543",
+          "#224171",
+          "#3560A3",
+          "#5583C8",
+          "#83A7DD",
+          "#B1CBF3",
+          "#E5EFFF"
+        ]
+      },
+      "signal-blue-hover": {
+        "role": "primary",
+        "displayName": "Signal Blue Hover",
+        "canonical": "oklch(82.1% 0.090 259.4)",
+        "cssVariable": "--accent-hover",
+        "theme": "dark",
+        "tonalRamp": [
+          "#060B15",
+          "#18253A",
+          "#2E4263",
+          "#45628F",
+          "#6583B3",
+          "#8EA6CC",
+          "#B9CAE6",
+          "#E6EFFE"
+        ]
+      },
+      "signal-blue-subtle": {
+        "role": "primary",
+        "displayName": "Signal Blue Subtle",
+        "canonical": "oklch(28.0% 0.069 259.6)",
+        "cssVariable": "--accent-subtle (also --info-subtle)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#070B13",
+          "#1B2535",
+          "#33425B",
+          "#4C6284",
+          "#6D83A8",
+          "#94A6C3",
+          "#BDCADF",
+          "#E7EFFB"
+        ]
+      },
+      "on-signal": {
+        "role": "primary",
+        "displayName": "On Signal",
+        "canonical": "oklch(17.2% 0.035 257.2)",
+        "cssVariable": "--on-accent",
+        "theme": "dark",
+        "tonalRamp": [
+          "#090B0F",
+          "#20252D",
+          "#3A434F",
+          "#566273",
+          "#778396",
+          "#9CA6B5",
+          "#C2CAD4",
+          "#EAEFF5"
+        ]
+      },
+      "line-green": {
+        "role": "secondary",
+        "displayName": "Line Green",
+        "canonical": "oklch(78.0% 0.142 161.9)",
+        "cssVariable": "--success",
+        "theme": "dark",
+        "tonalRamp": [
+          "#001006",
+          "#002D1C",
+          "#014F34",
+          "#03744E",
+          "#1A996A",
+          "#68B892",
+          "#A2D8BC",
+          "#D9F7E7"
+        ]
+      },
+      "line-green-subtle": {
+        "role": "secondary",
+        "displayName": "Line Green Subtle",
+        "canonical": "oklch(28.3% 0.039 179.1)",
+        "cssVariable": "--success-subtle",
+        "theme": "dark",
+        "tonalRamp": [
+          "#070D0B",
+          "#1B2825",
+          "#324742",
+          "#4B6862",
+          "#6C8A83",
+          "#94ABA5",
+          "#BDCDC9",
+          "#E7F1EE"
+        ]
+      },
+      "line-red": {
+        "role": "secondary",
+        "displayName": "Line Red",
+        "canonical": "oklch(71.8% 0.176 22.6)",
+        "cssVariable": "--danger",
+        "theme": "dark",
+        "tonalRamp": [
+          "#1B0303",
+          "#460E11",
+          "#751D22",
+          "#A92E35",
+          "#D05455",
+          "#E78582",
+          "#FCB4B0",
+          "#FFE8E7"
+        ]
+      },
+      "line-red-subtle": {
+        "role": "secondary",
+        "displayName": "Line Red Subtle",
+        "canonical": "oklch(26.6% 0.051 5.3)",
+        "cssVariable": "--danger-subtle",
+        "theme": "dark",
+        "tonalRamp": [
+          "#10090A",
+          "#302023",
+          "#533A3F",
+          "#78565D",
+          "#9B777E",
+          "#BA9CA2",
+          "#D8C3C7",
+          "#F7EBED"
+        ]
+      },
+      "line-amber": {
+        "role": "secondary",
+        "displayName": "Line Amber",
+        "canonical": "oklch(82.6% 0.148 73.8)",
+        "cssVariable": "--warning",
+        "theme": "dark",
+        "tonalRamp": [
+          "#150800",
+          "#362000",
+          "#5B3A01",
+          "#845703",
+          "#AD7516",
+          "#CB9B59",
+          "#E6C396",
+          "#FEEBD4"
+        ]
+      },
+      "line-amber-subtle": {
+        "role": "secondary",
+        "displayName": "Line Amber Subtle",
+        "canonical": "oklch(28.7% 0.044 80.0)",
+        "cssVariable": "--warning-subtle",
+        "theme": "dark",
+        "tonalRamp": [
+          "#0E0B06",
+          "#2A2419",
+          "#4B4030",
+          "#6D5F48",
+          "#8F8068",
+          "#AFA390",
+          "#D0C8BA",
+          "#F3EEE6"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "oklch(17.7% 0.027 260.8)",
+        "cssVariable": "--bg-canvas",
+        "theme": "dark",
+        "tonalRamp": [
+          "#090B0E",
+          "#21252C",
+          "#3C424C",
+          "#596270",
+          "#7A8391",
+          "#9EA5B1",
+          "#C4C9D2",
+          "#ECEFF4"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "oklch(21.2% 0.033 258.3)",
+        "cssVariable": "--bg-surface",
+        "theme": "dark",
+        "tonalRamp": [
+          "#090B0F",
+          "#20252D",
+          "#3B434E",
+          "#576273",
+          "#788395",
+          "#9CA6B4",
+          "#C3CAD4",
+          "#EBEFF5"
+        ]
+      },
+      "elevated": {
+        "role": "neutral",
+        "displayName": "Elevated",
+        "canonical": "oklch(24.6% 0.041 257.8)",
+        "cssVariable": "--bg-elevated",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080B10",
+          "#1F252F",
+          "#394351",
+          "#546276",
+          "#758399",
+          "#9AA6B7",
+          "#C1CAD6",
+          "#EAEFF6"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "oklch(28.3% 0.049 258.3)",
+        "cssVariable": "--bg-hover",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080B11",
+          "#1E2531",
+          "#374354",
+          "#52627B",
+          "#72839D",
+          "#98A6BB",
+          "#C0CAD9",
+          "#E9EFF8"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "oklch(31.1% 0.048 258.3)",
+        "cssVariable": "--border-subtle",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080B11",
+          "#1E2530",
+          "#374354",
+          "#52627A",
+          "#73839D",
+          "#98A6BA",
+          "#C0CAD9",
+          "#E9EFF8"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "oklch(40.5% 0.060 262.1)",
+        "cssVariable": "--border-strong",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080B12",
+          "#1D2533",
+          "#364258",
+          "#506280",
+          "#7183A3",
+          "#97A6C0",
+          "#BFCADD",
+          "#E8EFFA"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(95.6% 0.011 256.7)",
+        "cssVariable": "--text-primary",
+        "theme": "dark",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232528",
+          "#3F4246",
+          "#5E6267",
+          "#7F8388",
+          "#A2A5AA",
+          "#C7C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "oklch(77.3% 0.032 258.9)",
+        "cssVariable": "--text-secondary",
+        "theme": "dark",
+        "tonalRamp": [
+          "#090B0F",
+          "#21252D",
+          "#3B424E",
+          "#586272",
+          "#788394",
+          "#9DA6B3",
+          "#C3CAD3",
+          "#EBEFF4"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "oklch(66.9% 0.040 258.4)",
+        "cssVariable": "--text-muted",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080B10",
+          "#1F252F",
+          "#394351",
+          "#556276",
+          "#758398",
+          "#9BA6B7",
+          "#C2CAD6",
+          "#EAEFF6"
+        ]
+      },
+      "rail-blue-light": {
+        "role": "primary",
+        "displayName": "Rail Blue (light)",
+        "canonical": "oklch(29.7% 0.100 260.3)",
+        "cssVariable": "--bg-sidebar",
+        "theme": "light",
+        "tonalRamp": [
+          "#050B17",
+          "#17253C",
+          "#2C4266",
+          "#436194",
+          "#6383B8",
+          "#8CA6D1",
+          "#B7CAE9",
+          "#E6EFFF"
+        ]
+      },
+      "rail-text-light": {
+        "role": "primary",
+        "displayName": "Rail Text (light)",
+        "canonical": "oklch(96.3% 0.012 259.8)",
+        "cssVariable": "--rail-text",
+        "theme": "light",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4246",
+          "#5E6167",
+          "#7F8389",
+          "#A2A5AA",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "rail-muted-light": {
+        "role": "primary",
+        "displayName": "Rail Muted (light)",
+        "canonical": "oklch(79.2% 0.052 261.5)",
+        "cssVariable": "--rail-muted",
+        "theme": "light",
+        "tonalRamp": [
+          "#080B11",
+          "#1E2531",
+          "#384255",
+          "#53627C",
+          "#73839F",
+          "#99A6BC",
+          "#C0CADA",
+          "#E9EFF8"
+        ]
+      },
+      "rail-line-light": {
+        "role": "primary",
+        "displayName": "Rail Line (light)",
+        "canonical": "oklch(37.8% 0.111 261.0)",
+        "cssVariable": "--rail-line",
+        "theme": "light",
+        "tonalRamp": [
+          "#050B18",
+          "#16253F",
+          "#2A416A",
+          "#406099",
+          "#6082BE",
+          "#8AA6D6",
+          "#B6CAED",
+          "#E6EFFF"
+        ]
+      },
+      "rail-hover-light": {
+        "role": "primary",
+        "displayName": "Rail Hover (light)",
+        "canonical": "oklch(35.5% 0.122 261.4)",
+        "cssVariable": "--rail-hover",
+        "theme": "light",
+        "tonalRamp": [
+          "#040B19",
+          "#142441",
+          "#28416E",
+          "#3D609F",
+          "#5D82C4",
+          "#88A6DA",
+          "#B4CAF0",
+          "#E6EFFF"
+        ]
+      },
+      "rail-plate-light": {
+        "role": "primary",
+        "displayName": "Rail Plate (light)",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "cssVariable": "--rail-plate",
+        "theme": "light",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "rail-plate-text-light": {
+        "role": "primary",
+        "displayName": "Rail Plate Text (light)",
+        "canonical": "oklch(29.7% 0.100 260.3)",
+        "cssVariable": "--rail-plate-text",
+        "theme": "light",
+        "tonalRamp": [
+          "#050B17",
+          "#17253C",
+          "#2C4266",
+          "#436194",
+          "#6383B8",
+          "#8CA6D1",
+          "#B7CAE9",
+          "#E6EFFF"
+        ]
+      },
+      "signal-blue-light": {
+        "role": "primary",
+        "displayName": "Signal Blue (light)",
+        "canonical": "oklch(45.9% 0.180 263.0)",
+        "cssVariable": "--accent (also --info)",
+        "theme": "light",
+        "tonalRamp": [
+          "#020A1F",
+          "#0D224E",
+          "#1C3D83",
+          "#2D5ABB",
+          "#4D7DE2",
+          "#7BA4F3",
+          "#AECAFE",
+          "#E6EFFF"
+        ]
+      },
+      "signal-blue-hover-light": {
+        "role": "primary",
+        "displayName": "Signal Blue Hover (light)",
+        "canonical": "oklch(39.4% 0.154 263.1)",
+        "cssVariable": "--accent-hover",
+        "theme": "light",
+        "tonalRamp": [
+          "#030A1D",
+          "#112349",
+          "#233F7A",
+          "#355DAF",
+          "#557FD5",
+          "#82A4E8",
+          "#B0CAFA",
+          "#E6EFFF"
+        ]
+      },
+      "signal-blue-subtle-light": {
+        "role": "primary",
+        "displayName": "Signal Blue Subtle (light)",
+        "canonical": "oklch(94.5% 0.020 264.5)",
+        "cssVariable": "--accent-subtle (also --info-subtle)",
+        "theme": "light",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#23252A",
+          "#3E424A",
+          "#5C616C",
+          "#7D828E",
+          "#A1A5AE",
+          "#C6C9D0",
+          "#ECEEF2"
+        ]
+      },
+      "on-signal-light": {
+        "role": "primary",
+        "displayName": "On Signal (light)",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "cssVariable": "--on-accent",
+        "theme": "light",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "line-green-light": {
+        "role": "secondary",
+        "displayName": "Line Green (light)",
+        "canonical": "oklch(49.3% 0.112 159.6)",
+        "cssVariable": "--success",
+        "theme": "light",
+        "tonalRamp": [
+          "#010F07",
+          "#062D1C",
+          "#104E33",
+          "#1C724D",
+          "#44956D",
+          "#7AB494",
+          "#ACD4BD",
+          "#DEF5E7"
+        ]
+      },
+      "line-green-subtle-light": {
+        "role": "secondary",
+        "displayName": "Line Green Subtle (light)",
+        "canonical": "oklch(94.7% 0.020 164.6)",
+        "cssVariable": "--success-subtle",
+        "theme": "light",
+        "tonalRamp": [
+          "#090C0B",
+          "#212724",
+          "#3C4440",
+          "#58655F",
+          "#79867F",
+          "#9EA8A3",
+          "#C4CBC7",
+          "#EBF0ED"
+        ]
+      },
+      "line-red-light": {
+        "role": "secondary",
+        "displayName": "Line Red (light)",
+        "canonical": "oklch(51.6% 0.200 22.5)",
+        "cssVariable": "--danger",
+        "theme": "light",
+        "tonalRamp": [
+          "#1D0102",
+          "#49070D",
+          "#7B121D",
+          "#B01F2D",
+          "#D9494E",
+          "#EF7F7D",
+          "#FEB3AF",
+          "#FEE9E7"
+        ]
+      },
+      "line-red-subtle-light": {
+        "role": "secondary",
+        "displayName": "Line Red Subtle (light)",
+        "canonical": "oklch(94.7% 0.021 6.6)",
+        "cssVariable": "--danger-subtle",
+        "theme": "light",
+        "tonalRamp": [
+          "#0D0A0B",
+          "#2A2324",
+          "#493F41",
+          "#6B5D5F",
+          "#8D7E80",
+          "#AEA1A3",
+          "#CFC6C8",
+          "#F2EDEE"
+        ]
+      },
+      "line-amber-light": {
+        "role": "secondary",
+        "displayName": "Line Amber (light)",
+        "canonical": "oklch(53.1% 0.119 65.1)",
+        "cssVariable": "--warning",
+        "theme": "light",
+        "tonalRamp": [
+          "#140800",
+          "#381E01",
+          "#5F3704",
+          "#8A520A",
+          "#AE7436",
+          "#C99B6E",
+          "#E4C2A3",
+          "#FEEBD8"
+        ]
+      },
+      "line-amber-subtle-light": {
+        "role": "secondary",
+        "displayName": "Line Amber Subtle (light)",
+        "canonical": "oklch(96.2% 0.038 83.8)",
+        "cssVariable": "--warning-subtle",
+        "theme": "light",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29241B",
+          "#494132",
+          "#6B604B",
+          "#8C816B",
+          "#ADA493",
+          "#CFC8BC",
+          "#F2EEE7"
+        ]
+      },
+      "canvas-light": {
+        "role": "neutral",
+        "displayName": "Canvas (light)",
+        "canonical": "oklch(96.6% 0.004 121.6)",
+        "cssVariable": "--bg-canvas",
+        "theme": "light",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252524",
+          "#424241",
+          "#61615F",
+          "#828380",
+          "#A5A5A3",
+          "#C9C9C8",
+          "#EEEEEE"
+        ]
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Surface (light)",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "cssVariable": "--bg-surface",
+        "theme": "light",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "elevated-light": {
+        "role": "neutral",
+        "displayName": "Elevated (light)",
+        "canonical": "oklch(97.8% 0.004 121.6)",
+        "cssVariable": "--bg-elevated",
+        "theme": "light",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252524",
+          "#424241",
+          "#61615F",
+          "#828380",
+          "#A5A5A3",
+          "#C9C9C8",
+          "#EEEEEE"
+        ]
+      },
+      "hover-light": {
+        "role": "neutral",
+        "displayName": "Hover (light)",
+        "canonical": "oklch(94.6% 0.006 128.5)",
+        "cssVariable": "--bg-hover",
+        "theme": "light",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252524",
+          "#414240",
+          "#60625F",
+          "#818380",
+          "#A4A5A3",
+          "#C8C9C7",
+          "#EEEFED"
+        ]
+      },
+      "rule-light": {
+        "role": "neutral",
+        "displayName": "Rule (light)",
+        "canonical": "oklch(89.6% 0.010 131.4)",
+        "cssVariable": "--border-subtle",
+        "theme": "light",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#242623",
+          "#41433F",
+          "#5F625D",
+          "#80837E",
+          "#A3A6A1",
+          "#C8CAC6",
+          "#EEEFED"
+        ]
+      },
+      "rule-strong-light": {
+        "role": "neutral",
+        "displayName": "Rule Strong (light)",
+        "canonical": "oklch(73.2% 0.016 142.2)",
+        "cssVariable": "--border-strong",
+        "theme": "light",
+        "tonalRamp": [
+          "#0A0C0A",
+          "#232623",
+          "#3F433E",
+          "#5D635C",
+          "#7E857D",
+          "#A1A7A1",
+          "#C6CAC6",
+          "#EDEFED"
+        ]
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "Ink (light)",
+        "canonical": "oklch(20.5% 0.023 265.5)",
+        "cssVariable": "--text-primary",
+        "theme": "light",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22252B",
+          "#3E424B",
+          "#5B616E",
+          "#7C828F",
+          "#A0A5AF",
+          "#C6C9D1",
+          "#ECEEF3"
+        ]
+      },
+      "ink-secondary-light": {
+        "role": "neutral",
+        "displayName": "Ink Secondary (light)",
+        "canonical": "oklch(42.5% 0.024 260.1)",
+        "cssVariable": "--text-secondary",
+        "theme": "light",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22252B",
+          "#3D424B",
+          "#5A626E",
+          "#7B8390",
+          "#9FA5B0",
+          "#C5C9D1",
+          "#ECEFF3"
+        ]
+      },
+      "ink-muted-light": {
+        "role": "neutral",
+        "displayName": "Ink Muted (light)",
+        "canonical": "oklch(49.7% 0.025 259.2)",
+        "cssVariable": "--text-muted",
+        "theme": "light",
+        "tonalRamp": [
+          "#090B0E",
+          "#22252B",
+          "#3D424B",
+          "#5A626E",
+          "#7A8390",
+          "#9FA6B0",
+          "#C4C9D1",
+          "#ECEFF3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page title, usually the target or record name. 28px at 680px and below."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings on the record."
+      },
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "The word on the reversed verdict plate. 22px at 680px and below."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Counts in the ruled metric line; tabular figures."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Record and row titles in Geist."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text. The explanation band sets 14px/1.6 at a 72ch measure."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Page meta lines, retry details, captions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase table headers, navigation group labels, status meta keys, axis headers."
+      },
+      "stop": {
+        "displayName": "Stop",
+        "purpose": "Sentence-case route-line stop names and attempt lane names."
+      },
+      "line-code": {
+        "displayName": "Line Code",
+        "purpose": "Uppercase text inside state chips."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Trial ids, delivery names, Failure DNA ids; ids keep their own case."
+      }
+    },
+    "shadows": [
+      {
+        "name": "none",
+        "value": "none",
+        "purpose": "Default for every panel and section (--shadow)."
+      },
+      {
+        "name": "raised",
+        "value": "0 1px 2px #0006, 0 10px 28px -14px #000a",
+        "valueLight": "0 1px 2px #1217220d, 0 10px 28px -16px #12172233",
+        "purpose": "The sticky section rail floating over scrolling content (--shadow-raised)."
+      },
+      {
+        "name": "overlay",
+        "value": "0 24px 64px -12px #000c, 0 2px 8px #0007",
+        "valueLight": "0 24px 64px -16px #12172240, 0 2px 8px #1217221a",
+        "purpose": "Command dialog and toasts (--shadow-overlay)."
+      },
+      {
+        "name": "highlight",
+        "value": "inset 0 1px 0 #ffffff08",
+        "valueLight": "inset 0 1px 0 #ffffff",
+        "purpose": "Inner top highlight token (--highlight)."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent)",
+        "purpose": "Two-ring focus on every focusable element; replaces the outline (--focus-ring)."
+      },
+      {
+        "name": "press",
+        "value": "0 1px 2px #0003",
+        "purpose": "Primary button only."
+      },
+      {
+        "name": "stop-halo",
+        "value": "0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent)",
+        "purpose": "Halo around the current route-line stop."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The single easing for every transition (--ease-out)."
+      },
+      {
+        "name": "press",
+        "value": "90ms",
+        "purpose": "Button press: translateY(1px)."
+      },
+      {
+        "name": "state",
+        "value": "140ms",
+        "purpose": "Colour, background and border changes on buttons, rows, tracks and section stops."
+      },
+      {
+        "name": "rail-state",
+        "value": "160ms",
+        "purpose": "Rail controls and record rows."
+      },
+      {
+        "name": "dialog-in",
+        "value": "220ms",
+        "purpose": "Command dialog entrance: from opacity 0, translateY(6px) scale(.985)."
+      },
+      {
+        "name": "tone-pulse",
+        "value": "1.8s infinite",
+        "purpose": "Status square pulse while a run is queued or running; a ring expanding 0 to 10px in the tone colour."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Removes pulse, dialog entrance and press offset; transitions collapse to 0.01ms."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "680px",
+        "purpose": "Max-width. Single-column record, section rail becomes a disclosure, trial axis hidden, metrics two-up."
+      },
+      {
+        "name": "drawer",
+        "value": "900px",
+        "purpose": "Max-width. Rail becomes an off-canvas drawer with a scrim."
+      },
+      {
+        "name": "narrow-rail",
+        "value": "1180px",
+        "purpose": "Max-width. Rail narrows to 216px; overview stacks."
+      },
+      {
+        "name": "two-column",
+        "value": "1700px",
+        "purpose": "Min-width for the investigation two-column split (stacks at 1699px and below)."
+      },
+      {
+        "name": "shell-max",
+        "value": "1424px",
+        "purpose": "Page shell max width."
+      }
+    ],
+    "themes": {
+      "default": "dark",
+      "switch": ":root[data-theme='light']",
+      "note": "Frontmatter keys without a suffix are the dark (default) theme; keys ending -light are the light theme. Both map onto the same CSS custom property names in tokens.css."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action of a page, top right of the page heading.",
+      "html": "<button class=\"ds-btn-primary\">Start investigation</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 8px 15px; border: 1px solid var(--accent, #79AEFF); border-radius: var(--radius-control, 5px); color: var(--on-accent, #06101F); background: var(--accent, #79AEFF); box-shadow: 0 1px 2px #0003; font: 500 14px var(--font-sans, Geist, sans-serif); cursor: pointer; transition: color 140ms cubic-bezier(.16,1,.3,1), background-color 140ms cubic-bezier(.16,1,.3,1), border-color 140ms cubic-bezier(.16,1,.3,1), transform 90ms cubic-bezier(.16,1,.3,1); } .ds-btn-primary:hover { background: var(--accent-hover, #A2C6FF); border-color: var(--accent-hover, #A2C6FF); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-canvas, #0A111D), 0 0 0 4px var(--accent, #79AEFF); } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral action on a surface ground with a strong rule.",
+      "html": "<button class=\"ds-btn-secondary\">Start or browse investigations</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 15px; border: 1px solid var(--border-strong, #37496A); border-radius: var(--radius-control, 5px); color: var(--text-primary, #ECF1F8); background: var(--bg-surface, #0F1928); font: 500 14px var(--font-sans, Geist, sans-serif); cursor: pointer; transition: background-color 140ms cubic-bezier(.16,1,.3,1), transform 90ms cubic-bezier(.16,1,.3,1); } .ds-btn-secondary:hover { background: var(--bg-hover, #1A2A42); } .ds-btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-canvas, #0A111D), 0 0 0 4px var(--accent, #79AEFF); } .ds-btn-secondary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-emphasis action in signal blue with no ground.",
+      "html": "<button class=\"ds-btn-ghost\">Copy source reference</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; min-height: 38px; padding: 8px 15px; border: 1px solid transparent; border-radius: var(--radius-control, 5px); color: var(--accent, #79AEFF); background: transparent; font: 500 14px var(--font-sans, Geist, sans-serif); cursor: pointer; transition: color 140ms cubic-bezier(.16,1,.3,1), background-color 140ms cubic-bezier(.16,1,.3,1); } .ds-btn-ghost:hover { color: var(--accent-hover, #A2C6FF); background: var(--bg-hover, #1A2A42); } .ds-btn-ghost:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-canvas, #0A111D), 0 0 0 4px var(--accent, #79AEFF); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Surface field with a strong-rule stroke that turns signal blue on focus.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Filter by target\" aria-label=\"Filter by target\">",
+      "css": ".ds-input { min-height: 38px; padding: 10px 12px; border: 1px solid var(--border-strong, #37496A); border-radius: var(--radius-control, 5px); color: var(--text-primary, #ECF1F8); background: var(--bg-surface, #0F1928); font: 400 14px var(--font-sans, Geist, sans-serif); caret-color: var(--accent, #79AEFF); } .ds-input::placeholder { color: var(--text-muted, #8696AE); } .ds-input:hover { border-color: var(--text-muted, #8696AE); } .ds-input:focus-visible { outline: none; border-color: var(--accent, #79AEFF); box-shadow: 0 0 0 2px var(--bg-canvas, #0A111D), 0 0 0 4px var(--accent, #79AEFF); }"
+    },
+    {
+      "name": "Signal Rail",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "Signal-blue sidebar; the current station is a reversed light plate.",
+      "html": "<nav class=\"ds-rail\" aria-label=\"Workspace\"><p class=\"ds-rail-label\">Workspace</p><a class=\"ds-rail-item\" href=\"#\">Overview</a><a class=\"ds-rail-item\" href=\"#\" aria-current=\"page\">Investigations</a><a class=\"ds-rail-item\" href=\"#\">Targets</a><p class=\"ds-rail-label\">Evidence</p><a class=\"ds-rail-item\" href=\"#\">Failure DNA</a></nav>",
+      "css": ".ds-rail { display: grid; width: 248px; padding: 20px 14px 16px; background: var(--bg-sidebar, #0B2350); color: var(--rail-text, #E6EDF9); font-family: var(--font-sans, Geist, sans-serif); } .ds-rail-label { margin: 18px 10px 6px; color: var(--rail-muted, #9FB3D6); font: 600 11.5px var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .06em; text-transform: uppercase; } .ds-rail-label:first-child { margin-top: 0; } .ds-rail-item { display: flex; align-items: center; min-height: 36px; padding: 7px 10px; margin: 2px 0; border-radius: var(--radius-control, 5px); color: var(--rail-text, #E6EDF9); font-size: 14px; font-weight: 500; text-decoration: none; opacity: .86; transition: background-color 140ms cubic-bezier(.16,1,.3,1), opacity 140ms cubic-bezier(.16,1,.3,1); } .ds-rail-item:hover { background: var(--rail-hover, #12306A); opacity: 1; } .ds-rail-item:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-sidebar, #0B2350), 0 0 0 4px var(--rail-text, #E6EDF9); } .ds-rail-item[aria-current='page'] { color: var(--rail-plate-text, #0B2350); background: var(--rail-plate, #ECF1F8); font-weight: 600; opacity: 1; }"
+    },
+    {
+      "name": "Line Code Chip",
+      "kind": "chip",
+      "refersTo": "line-code-fail",
+      "description": "State chip: square mark and condensed uppercase text in its line colour.",
+      "html": "<span class=\"ds-chip ds-chip-fail\">Fail</span> <span class=\"ds-chip ds-chip-pass\">Pass</span> <span class=\"ds-chip ds-chip-inconclusive\">Inconclusive</span> <span class=\"ds-chip ds-chip-running\">Running</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px 3px 7px; border-radius: 4px; font: 700 12px var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .05em; text-transform: uppercase; } .ds-chip::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: currentColor; } .ds-chip-fail { color: var(--danger, #FF6F6F); background: var(--danger-subtle, #3A1A22); } .ds-chip-pass { color: var(--success, #4FD39B); background: var(--success-subtle, #10302A); } .ds-chip-inconclusive { color: var(--warning, #FFB648); background: var(--warning-subtle, #36280F); } .ds-chip-running { color: var(--info, #79AEFF); background: var(--info-subtle, #13284A); }"
+    },
+    {
+      "name": "Verdict Plate",
+      "kind": "card",
+      "refersTo": "verdict-plate-fail",
+      "description": "Tinted status plate led by the verdict reversed in its line colour.",
+      "html": "<section class=\"ds-verdict\" style=\"--tone: var(--danger, #FF6F6F)\"><p class=\"ds-verdict-head\"><strong class=\"ds-verdict-plate\">FAIL</strong><span>20 of 35 retained trials failed</span></p><p class=\"ds-verdict-meta\">Lifecycle · Completed</p><dl class=\"ds-verdict-facts\"><div><dt>Requested mode</dt><dd>exhaustive</dd></div><div><dt>Created</dt><dd>2026-11-29T14:05:31</dd></div></dl></section>",
+      "css": ".ds-verdict { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 24px; padding: 18px 22px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border-subtle, #213149)); border-radius: 8px; background: color-mix(in srgb, var(--tone) 7%, var(--bg-surface, #0F1928)); color: var(--text-primary, #ECF1F8); } .ds-verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 6px; } .ds-verdict-plate { padding: 4px 12px; border-radius: 5px; color: var(--bg-surface, #0F1928); background: var(--tone); font: 700 26px/1.1 var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .07em; } .ds-verdict-head span { font: 600 17px var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .01em; } .ds-verdict-meta { margin: 0; color: var(--text-secondary, #A9B6CA); font: 500 13px var(--font-sans, Geist, sans-serif); } .ds-verdict-facts { display: flex; gap: 22px; margin: 0; } .ds-verdict-facts div { display: grid; gap: 4px; } .ds-verdict-facts dt { color: var(--text-muted, #8696AE); font: 600 11.5px var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .06em; text-transform: uppercase; } .ds-verdict-facts dd { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Route Line",
+      "kind": "custom",
+      "refersTo": "route-stop",
+      "description": "Recorded phases as stops on one signal-blue line; current stop filled with a halo, stops ahead hollow.",
+      "html": "<ol class=\"ds-route\"><li><span></span>Start</li><li><span></span>Explore</li><li aria-current=\"step\"><span></span>Characterize</li><li><span></span>Done</li></ol>",
+      "css": ".ds-route { display: flex; margin: 0; padding: 6px 2px 4px; list-style: none; } .ds-route li { position: relative; flex: 1 1 0; min-width: 104px; display: grid; justify-items: start; gap: 8px; padding-right: 12px; color: var(--text-secondary, #A9B6CA); font: 600 13px var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .02em; } .ds-route li::before { content: ''; position: absolute; top: 7px; left: 0; right: 0; height: 2px; background: var(--accent, #79AEFF); } .ds-route li:last-child::before { right: auto; width: 16px; } .ds-route span { position: relative; z-index: 1; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid var(--accent, #79AEFF); border-radius: 50%; background: var(--accent, #79AEFF); } .ds-route li[aria-current] { color: var(--text-primary, #ECF1F8); } .ds-route li[aria-current] span { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #79AEFF) 22%, transparent); } .ds-route li[aria-current] ~ li { color: var(--text-muted, #8696AE); } .ds-route li[aria-current] ~ li span { background: var(--bg-canvas, #0A111D); }"
+    },
+    {
+      "name": "Graphic Timetable",
+      "kind": "custom",
+      "refersTo": "attempt-bar",
+      "description": "Attempts on parallel tracks against one measured axis; the in-flight overlap shaded in line red.",
+      "html": "<div class=\"ds-tt\"><div class=\"ds-tt-axis\"><span></span><div class=\"ds-tt-ticks\"><b style=\"left:0\">0 ms</b><b style=\"left:50%\">2.4 ms</b><b style=\"left:100%\">4.8 ms</b></div></div><div class=\"ds-tt-lane\"><span>attempt 1</span><div class=\"ds-tt-track\"><i class=\"ds-tt-bar\" style=\"left:0;width:70%\"></i><i class=\"ds-tt-overlap\" style=\"left:30%;width:40%\"></i></div></div><div class=\"ds-tt-lane\"><span>attempt 2</span><div class=\"ds-tt-track\"><i class=\"ds-tt-bar\" style=\"left:30%;width:70%\"></i><i class=\"ds-tt-overlap\" style=\"left:30%;width:40%\"></i></div></div></div>",
+      "css": ".ds-tt { color: var(--text-primary, #ECF1F8); font-variant-numeric: tabular-nums; } .ds-tt-axis, .ds-tt-lane { display: grid; grid-template-columns: 110px 1fr; gap: 16px; align-items: center; } .ds-tt-ticks { position: relative; height: 22px; border-bottom: 1px solid var(--border-strong, #37496A); color: var(--text-muted, #8696AE); font: 500 11px var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .03em; } .ds-tt-ticks b { position: absolute; bottom: 4px; font-weight: 500; transform: translateX(-50%); white-space: nowrap; } .ds-tt-ticks b:first-child { transform: none; } .ds-tt-ticks b:last-child { transform: translateX(-100%); } .ds-tt-lane { border-bottom: 1px dashed var(--border-subtle, #213149); } .ds-tt-lane > span { font: 600 13px var(--font-display, Barlow Semi Condensed, sans-serif); letter-spacing: .02em; } .ds-tt-track { position: relative; min-height: 30px; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--border-subtle, #213149) calc(25% - 1px) 25%); transition: background-color 140ms cubic-bezier(.16,1,.3,1); } .ds-tt-track:hover { background-color: var(--bg-hover, #1A2A42); } .ds-tt-bar { position: absolute; top: 10px; z-index: 1; height: 10px; border-radius: 2px; background: var(--accent, #79AEFF); } .ds-tt-overlap { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--danger, #FF6F6F) 16%, transparent); border-left: 1px solid color-mix(in srgb, var(--danger, #FF6F6F) 60%, transparent); border-right: 1px solid color-mix(in srgb, var(--danger, #FF6F6F) 60%, transparent); }"
+    },
+    {
+      "name": "Section Rail",
+      "kind": "nav",
+      "refersTo": "section-stop-current",
+      "description": "Sticky stops for the record; each underline is sized by its section extent and the stop in view turns signal blue.",
+      "html": "<nav class=\"ds-srail\" aria-label=\"Sections\"><a href=\"#\" style=\"--extent:.2\">Findings</a><a href=\"#\" style=\"--extent:.6\" aria-current=\"location\">Scenario results</a><a href=\"#\" style=\"--extent:1\">Trial timeline</a><a href=\"#\" style=\"--extent:.1\">Portable Failure DNA</a></nav>",
+      "css": ".ds-srail { display: flex; gap: 2px; padding: 6px; overflow-x: auto; border: 1px solid var(--border-subtle, #213149); border-radius: 8px; background: color-mix(in srgb, var(--bg-surface, #0F1928) 90%, transparent); backdrop-filter: blur(12px); box-shadow: 0 1px 2px #0006, 0 10px 28px -14px #000a; } .ds-srail a { position: relative; flex: 0 0 auto; padding: 7px 11px 11px; border-radius: 5px; color: var(--text-secondary, #A9B6CA); font: 400 12px var(--font-sans, Geist, sans-serif); text-decoration: none; white-space: nowrap; transition: color 140ms cubic-bezier(.16,1,.3,1), background-color 140ms cubic-bezier(.16,1,.3,1); } .ds-srail a::after { content: ''; position: absolute; left: 11px; bottom: 4px; height: 3px; width: calc(var(--extent, .1) * 100%); min-width: 6px; max-width: calc(100% - 22px); border-radius: 2px; background: var(--border-strong, #37496A); transition: background-color 140ms cubic-bezier(.16,1,.3,1); } .ds-srail a:hover { color: var(--accent, #79AEFF); background: var(--accent-subtle, #13284A); } .ds-srail a:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-canvas, #0A111D), 0 0 0 4px var(--accent, #79AEFF); } .ds-srail a[aria-current] { color: var(--accent, #79AEFF); background: var(--accent-subtle, #13284A); } .ds-srail a[aria-current]::after { background: var(--accent, #79AEFF); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Timetable",
+    "overview": "Duress is set like a well-printed graphic railway timetable. A delivery schedule is a timetable, so the workspace treats it as one: a deep signal-blue rail holds the station list, the working ground stays calm, and the record reads top to bottom as verdict, then route, then the timed schedule that produced it. Dark is the night board and light is the printed sheet; both are complete themes built from the same token names, and the rail is signal blue in both.\n\nDensity is high and quiet. Sections sit directly on the canvas between hairline rules rather than inside nested cards; only evidence that is itself a document (a table, a quoted source, the verdict plate, the explanation) keeps a frame. Rank comes from weight, case and reversed plates, not from size jumps, shadows or extra chrome. A condensed grotesk carries codes, numerals, headings and labels; Geist carries reading text; every figure is tabular so columns of milliseconds line up like departure times.\n\nColour is not decoration. Red, green and amber are line colours and appear only where a state is being reported; signal blue is the interaction and route colour. The workspace refuses the dev-tool default of a near-black canvas, one neon accent and a grid of cards.",
+    "keyCharacteristics": [
+      "Signal-blue rail in both themes, with the current station as a reversed light plate.",
+      "Verdict first: a reversed plate in its line colour leads every investigation record.",
+      "Phases drawn as a route line with stops; attempts drawn as parallel tracks against one measured time axis.",
+      "Hairline rules on the canvas instead of boxed panels.",
+      "Condensed display face for codes, numerals and headings; tabular figures everywhere numbers stack.",
+      "Flat at rest; shadows only on layers that float over the record."
+    ],
+    "rules": [
+      {
+        "name": "The Line Colour Rule",
+        "body": "Red, green and amber carry state and nothing else. If an element is not reporting FAIL, PASS or INCONCLUSIVE (or their lifecycle equivalents), it does not use a line colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal Box Rule",
+        "body": "The rail is signal blue with light text in both themes. Theme switches change the working ground, never the rail.",
+        "section": "colors"
+      },
+      {
+        "name": "The Timetable Voice Rule",
+        "body": "Barlow Semi Condensed is for codes, numerals, headings and labels. Sentences are Geist. A paragraph is never set in the condensed face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Any number that can stack under another number (table cells, metrics, axes, lane timings, section counts) uses tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rank-by-Weight Rule",
+        "body": "Hierarchy comes from weight, case and reversed plates, not from adding sizes. Reach for an existing role before introducing a new size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Sections are separated by one 1px rule on the canvas. Only evidence that is itself a document (tables, quoted source, the verdict plate, the explanation) keeps a frame.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Board Rule",
+        "body": "Nothing on the board casts a shadow at rest. A shadow means the layer floats above the record: the section rail, a dialog or a toast.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Code Rule",
+        "body": "A status mark is a small square in its line colour (8px, 2px radius). Circles belong to the route line.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep the rail signal blue with light text in both themes, with the current item as a reversed light plate.",
+      "Do lead an investigation record with the verdict plate in its line colour, then the route line, then the findings.",
+      "Do draw timings on a real, measured axis with tabular figures, and shade only windows the retained timings prove.",
+      "Do separate sections with a single 1px rule on the canvas; frame only evidence that is itself a document.",
+      "Do set codes, numerals, headings and labels in Barlow Semi Condensed and reading text in Geist; set ids in Geist Mono in their own case.",
+      "Do tint status surfaces by mixing the line colour into the surface (about 7% fill, 30% edge).",
+      "Do use the two-ring focus (2px canvas, 2px signal blue) on every focusable element, and give field strokes at least 3:1 against their ground.",
+      "Do honour reduced motion: no pulse, no dialog entrance, no press offset."
+    ],
+    "donts": [
+      "Don't use red, green or amber for anything that is not reporting a state.",
+      "Don't box sections in nested cards or stack panels inside panels.",
+      "Don't add shadows to anything that does not float over the record.",
+      "Don't set paragraphs in the condensed face, or introduce new type sizes where a weight, case or plate change would rank the element.",
+      "Don't render a near-black canvas with a single neon accent and a grid of cards.",
+      "Don't draw progress, percentages or future phases the record did not observe."
+    ]
+  }
+}

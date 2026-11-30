@@ -102,7 +102,7 @@ cells, compared, agree/disagree/inconclusive counts and unexpected-cell details.
 
 ## Persistence and retrieval
 
-`DURESS_HOME` selects storage (otherwise `.duress` under the repository).
+`DURESS_HOME` selects storage. Checkouts default to `.duress` under the workspace; packaged runs outside a checkout use `.duress` in the working directory.
 Atomic JSON writes go to `investigations/{id}.json`, `reductions/{id}.json`,
 `differentials/{id}.json`, and `dna/{content_id}.json`. Investigation records
 are updated during execution, enabling polling without in-memory session state.
@@ -217,3 +217,5 @@ The integrated Jinja/HTMX application now exposes investigation creation and mon
 Browser routes added: `/reductions/{id}`, `/differential`, `/differential/{id}`, and read-only retained `/evidence/{trial_id}` business snapshots. Investigation pages retain the existing progress fragment. New scenario records include the exact normalized `schedule` and `control_level` built for execution; older records are not retroactively reconstructed. Reduction and differential readers now use the same corruption/symlink boundary as other records.
 
 Live availability in the creation page means server base URL/model configuration is present, not that provider authentication or hosted inference has been verified. Authored fixture provenance remains visible. Full release observations are recorded separately in `EVIDENCE.md` and `FINAL_RUNTIME.md`.
+
+`GET /api/investigations` accepts `offset` (default 0) and `limit` (default 50, maximum 100). `next_offset` is null at the end. The history page uses the same summaries and pagination. Summaries refresh when their source records change.
