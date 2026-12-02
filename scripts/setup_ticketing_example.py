@@ -49,7 +49,8 @@ events_file = "events.json"
 def toml(value):
     if isinstance(value,dict):
         return '{'+', '.join(json.dumps(k)+' = '+toml(v) for k,v in value.items())+'}'
-    if isinstance(value,list): return '['+', '.join(toml(v) for v in value)+']'
+    if isinstance(value,list):
+        return '['+', '.join(toml(v) for v in value)+']'
     return json.dumps(value)
 
 

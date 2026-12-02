@@ -360,7 +360,7 @@ def evaluate(
     before: Snapshot,
     after: Snapshot,
     *,
-    context: dict[str, Any] | EvaluationContext = {},
+    context: dict[str, Any] | EvaluationContext | None = None,
 ) -> list[InvariantResult]:
     """Evaluate every declared invariant against two normalized snapshots.
 
@@ -380,7 +380,9 @@ def evaluate(
 
     try:
         parsed_context = (
-            context if isinstance(context, EvaluationContext) else EvaluationContext.model_validate(context)
+            context if isinstance(context, EvaluationContext) else EvaluationContext.model_validate(
+                {} if context is None else context
+            )
         )
         _validate_context_references(contract, parsed_context)
     except (ValidationError, ValueError, TypeError) as exc:

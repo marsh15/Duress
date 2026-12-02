@@ -15,7 +15,6 @@ import re
 import shutil
 import sqlite3
 import subprocess
-import sys
 import time
 from datetime import datetime, timezone
 from importlib.metadata import version
@@ -123,7 +122,7 @@ def main() -> int:
     temporary.write_text(json.dumps(document, indent=2) + "\n")
     temporary.replace(path)
     print(f"recorded {path.relative_to(ROOT)}")
-    print(documented := json.dumps(document["fast_suite"], indent=2))
+    print(json.dumps(document["fast_suite"], indent=2))
     if code != 0:
         print(document["fast_suite"]["failure_output"])
     return 0 if code == 0 and failed in (0, None) else 1

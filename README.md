@@ -1,23 +1,31 @@
 # Duress
 
-**Put your integrations under pressure. Keep the proof.**
+[![CI](https://github.com/marsh15/Duress/actions/workflows/productization.yml/badge.svg?branch=main)](https://github.com/marsh15/Duress/actions/workflows/productization.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
+[![Demo](https://img.shields.io/badge/demo-Render-blue)](https://duress.onrender.com)
 
-Duress is a local-first reliability tester for developer-owned webhook integrations. It delivers events under bounded retry, concurrency, and fault conditions, then checks persisted business effects in SQLite or PostgreSQL. An HTTP acknowledgement can coexist with duplicate fulfilments, missing tickets, and invalid state transitions. Duress records the observed failure as portable **Failure DNA** for replay and fix verification.
+Duress tests whether acknowledged webhooks produce the right business state under retries, concurrent delivery, and faults. It checks persisted effects in SQLite or PostgreSQL and saves reproducible failures as **Failure DNA**.
 
-[Public synthetic demo](https://duress.onrender.com) · [External-project guide](docs/productization/EXTERNAL_PROJECTS.md) · [CI integration](docs/productization/CI.md) · [Operations guide](docs/OPERATIONS.md)
+![Duress timetable workspace, investigation findings, and Failure DNA](docs/screenshots/duress-preview.gif)
+
+[72-second walkthrough](https://marsh15.github.io/Duress/demo.html) · [Public synthetic demo](https://duress.onrender.com) · [Case study](docs/CASE_STUDY.md) · [External-project guide](docs/productization/EXTERNAL_PROJECTS.md)
+
+The public demo runs on Render Free. Allow around 30 seconds for the first load after idle. The walkthrough shows the current local UI.
 
 ## Quickstart
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/) on macOS or Linux.
+1. Install Python 3.12 and [uv](https://docs.astral.sh/uv/) on macOS or Linux.
+2. Clone the repository and start the local workbench.
 
-```bash
-git clone https://github.com/marsh15/Duress.git
-cd Duress
-uv sync --locked --python 3.12
-uv run --locked duress serve --port 8000
-```
+   ```bash
+   git clone https://github.com/marsh15/Duress.git
+   cd Duress
+   uv sync --locked --python 3.12
+   uv run --locked duress serve --port 8000
+   ```
 
-Open **http://127.0.0.1:8000**, choose **New investigation**, and select `razorpay-vulnerable` in **Cached** mode. Open the resulting Failure DNA to replay it, verify `razorpay-fixed`, or try a bounded reduction. **Compare fixes** runs S3, S5, and S9 against the vulnerable, naive-fix, and corrected variants.
+3. Open **http://127.0.0.1:8000**, choose **New investigation**, and select `razorpay-vulnerable` in **Cached** mode. Open the resulting Failure DNA to replay it, verify `razorpay-fixed`, or try a bounded reduction. **Compare fixes** runs S3, S5, and S9 against the vulnerable, naive-fix, and corrected variants.
 
 ```bash
 uv run --locked duress run razorpay-fixed --scenario S1 --json
@@ -34,13 +42,13 @@ The synthetic payment example first checks for an existing fulfilment and then m
 | --- | --- |
 | Cached | Validates citations and uses scenario selections from matching authored fixtures. A cache miss falls back to exhaustive execution. |
 | Exhaustive | Runs the seven registered investigation scenarios without a model call. |
-| Live | Requests proposals from a configured OpenAI-compatible provider and validates them before execution. The retained live-path checks used a local mock provider. |
+| Live (experimental) | Requests proposals from a configured OpenAI-compatible provider and validates them before execution. The retained live-path checks used a local mock provider. |
 
 Cached and exhaustive modes require no provider credentials. An HTTP `202` means admission. Follow the saved operation to completion and read its business verdict separately. In the CLI, a deliberately reproduced defect returns exit `1`.
 
 ## Use your own integration
 
-The installable beta is `0.2.0b1`. Build a wheel with `uv build --wheel`, then install it into an activated Python 3.12 environment. Add the `postgresql` extra to enable PostgreSQL observation. Start Duress from the folder where you want to keep the bundled workspace, or set `DURESS_HOME` explicitly.
+Install the wheel from [GitHub Releases](https://github.com/marsh15/Duress/releases) or build it locally with `uv build --wheel`. Add the `postgresql` extra to enable PostgreSQL observation. Start Duress from the folder where you want to keep the bundled workspace, or set `DURESS_HOME` explicitly.
 
 ```bash
 duress init ./owned-integration --project owned-integration
@@ -79,14 +87,16 @@ Failure DNA carries the scenario, fixtures, compatibility metadata, and observed
 ## Verify and package
 
 ```bash
-DURESS_RECORD_MEASUREMENTS=0 uv run --locked pytest -q -m 'not slow and not browser'
+uv run --locked ruff check src targets scripts
+DURESS_RECORD_MEASUREMENTS=0 uv run --locked pytest -q tests/unit targets/razorpay_ref/tests
+DURESS_RECORD_MEASUREMENTS=0 uv run --locked pytest -q -m 'not browser'
 uv run --locked playwright install chromium
 DURESS_BROWSER_TESTS=1 uv run --locked pytest -q tests/browser
 uv audit --locked
 uv build
 ```
 
-For the real staging observer tests, install the `postgresql` extra and provide a PostgreSQL test server. The tests create and remove throwaway databases. `scripts/check_install.sh` checks a clean installation outside the checkout. `scripts/smoke.sh http://127.0.0.1:8000` checks a running local instance. CI runs the locked audit, distribution checks, clean-wheel smoke test, PostgreSQL acceptance tests, Chromium tests, and a read-only Docker smoke check. [CI details](docs/productization/CI.md) · [November local journey](docs/release/2026-11-22-local/README.md) · [Integrated beta evidence](docs/release/2026-10-27-integrated/README.md)
+The first pytest command is the local unit gate. The broader regression and browser suites launch real target processes and can take several minutes. For the real staging observer tests, install the `postgresql` extra and provide a PostgreSQL test server. The tests create and remove throwaway databases. `scripts/check_install.sh` checks a clean installation outside the checkout. `scripts/smoke.sh http://127.0.0.1:8000` checks a running local instance. CI runs the locked audit, distribution checks, clean-wheel smoke test, PostgreSQL acceptance tests, Chromium tests, and a read-only Docker smoke check. [CI details](docs/productization/CI.md) · [November local journey](docs/archive/release/2026-11-22-local/README.md) · [Integrated beta evidence](docs/archive/release/2026-10-27-integrated/README.md)
 
 ## Docker and hosted mode
 
@@ -95,7 +105,7 @@ docker build -t duress:web .
 docker run --rm -p 127.0.0.1:8000:8000 -e DURESS_HOSTED=true duress:web
 ```
 
-The container listens on `$PORT` (default `8000`). Managed targets stay on loopback inside the container. Hosted mode disables external-project execution and keeps the bundled synthetic workflows available. Use one API worker. Public evidence is served from the demo workspace, which is ephemeral on Render. Export artifacts to retain them. [Render blueprint](render.yaml) · [Public deployment acceptance](docs/release/2026-10-27-public/README.md)
+The container listens on `$PORT` (default `8000`). Managed targets stay on loopback inside the container. Hosted mode disables external-project execution and keeps the bundled synthetic workflows available. Use one API worker. Public evidence is served from the demo workspace, which is ephemeral on Render. Export artifacts to retain them. [Render blueprint](render.yaml) · [Public deployment acceptance](docs/archive/release/2026-10-27-public/README.md)
 
 | Setting | Purpose |
 | --- | --- |
@@ -107,14 +117,14 @@ The container listens on `$PORT` (default `8000`). Managed targets stay on loopb
 | `DURESS_LLM_BASE_URL`, `DURESS_LLM_MODEL`, `DURESS_LLM_API_KEY` | Configure the optional OpenAI-compatible live provider. |
 | `DURESS_LLM_CACHE` | Search an additional read-only directory before the bundled proposal fixtures. |
 
-## Demos and project history
+## Known limitations
 
-https://github.com/user-attachments/assets/8eb5c659-1bb2-4bcd-810b-168102aee653
+- Live proposal generation is experimental. Verification uses a local OpenAI-compatible mock. Cached and exhaustive modes need no model credentials.
+- The public instance sleeps when idle and stores runtime evidence on an ephemeral filesystem. Public writes are quota-limited. Deployments behind a reverse proxy share the proxy peer's quota unless it is explicitly trusted.
+- Hosted mode serves the bundled synthetic integrations. Use the local workbench or CLI for external projects.
+- Bundled targets inherit the application environment, and the container runs as root. Run the bundled code in a dedicated demo environment. Registered external targets use an allowlisted environment.
+- Replay and fix verification are bounded to the retained reproducer, trial policy and observed failures. See [Operations](docs/OPERATIONS.md) for deployment checks and [Failure DNA](docs/FAILURE_DNA.md) for artifact semantics.
 
-https://github.com/user-attachments/assets/8afda2de-64f6-4ed1-9231-547dfeabce54
+## Project history
 
-[Browser player](https://marsh15.github.io/Duress/openfire/demo.html) · [22-second MP4](docs/openfire/duress-brag-22s.mp4) · [90-second MP4](docs/openfire/duress-openfire-90s.mp4) · [Demo script and provenance](docs/openfire/demo-script.md) · [Executed evidence](docs/EVIDENCE.md)
-
-![Saved bundled investigation showing a business-state failure in the Duress workspace](docs/openfire/screenshots/overview-dark.png)
-
-Alan Code using Alan-served DeepSeek V4.1 Flash contributed the reference integration, execution engine, and Failure DNA foundation. Later work added external projects, the redesigned web workspace, and release checks. [Alan session and commit history](docs/openfire/alan.md) · [Alan reliability-check skill](skills/duress-reliability-check/SKILL.md) · [Implementation log](docs/IMPLEMENTATION_LOG.md) · [Decisions](docs/DECISIONS.md) · [MIT License](LICENSE)
+Alan Code using Alan-served DeepSeek V4.1 Flash contributed the reference integration, execution engine, and Failure DNA foundation. Later work added external projects, the redesigned workspace, and release checks. [Alan session and commit history](docs/archive/openfire/alan.md) · [Engineering decisions](docs/DECISIONS.md) · [Project archive](docs/archive/README.md) · [MIT License](LICENSE)

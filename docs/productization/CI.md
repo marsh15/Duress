@@ -80,6 +80,7 @@ source distribution from a Git export and checks
 that the source archive excludes local workspaces and that the wheel built from
 it matches a direct wheel build. It installs that wheel with the PostgreSQL
 extra in a fresh virtual environment and checks the CLI outside the checkout.
+Ruff checks the Python application, bundled targets and maintenance scripts against the locked version.
 The non-browser pytest suite runs against the job's PostgreSQL container, with
 JUnit results uploaded alongside the ticketing evidence. Supplying
 `DURESS_TEST_PG_ADMIN_DSN` makes the staging tests fail if PostgreSQL setup fails.

@@ -1,6 +1,6 @@
 # Completion audit
 
-Branch `complete/finish-20261109`, started from `main` at `0f36abe`. Every row states what was found, the evidence, and its disposition. "Fixed" names the commit. "Documented limitation" means the behaviour is real, was not changed, and the documentation now says so. "Human-only" means it needs an account, key, token or network action that was not available or not authorized. Results of the verification runs are in the section appended to [EVIDENCE.md](EVIDENCE.md).
+Branch `complete/finish-20261109`, started from `main` at `0f36abe`. Every row states what was found, the evidence, and its disposition. "Fixed" names the commit. "Documented limitation" means the behaviour is real, was not changed, and the documentation now says so. "Human-only" means it needs an account, key, token or network action that was not available or not authorized. Results of the verification runs are in the section appended to [EVIDENCE.md](../EVIDENCE.md).
 
 Trust core: no hash of `runner`, `oracle`, `preflight`, `replay`, `target`, `limits`, `aggregation`, `expectations`, `signing`, the invariants or the semantics module changed. Two application files (`src/duress/cli.py`, `src/duress/external/commands.py`; the only `src/` files changed) were edited and re-frozen in `core-freeze.json`. No execution semantics or verdict rule changed.
 
@@ -63,7 +63,7 @@ deployment is part of this pass; the owner-only and hosted limitations above rem
   container and runs Chromium and a loopback Docker smoke check in the `web`
   job. An explicit staging-test DSN makes PostgreSQL setup errors fail the
   tests. Each push to `main` gets an independent run group. The standalone
-  `scripts/portability.sh` check remains manual. [CI workflow](productization/CI.md)
+  `scripts/portability.sh` check remains manual. [CI workflow](../productization/CI.md)
 - A fresh install from the source-built wheel found the bundled targets and
   passed `duress init` and `duress doctor` outside the checkout. The read-only
   smoke script passed against a local server in hosted mode. The local Docker

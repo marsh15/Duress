@@ -2,6 +2,7 @@
 attestation plus a stable, bracketed state can establish quiescence."""
 from __future__ import annotations
 
+import asyncio
 import socket
 import time
 
@@ -133,17 +134,18 @@ async def test_last_stable_read_has_to_finish_inside_the_deadline(tmp_path, monk
         return httpx.Response(200, json={"quiescent": True, "nonce": request.url.params["nonce"]})
 
     monkeypatch.setattr("duress.external.quiescence.transport", lambda project: httpx.MockTransport(attest))
-    short_window = QUIESCENCE_TABLE.replace("timeout_ms = 2000", "timeout_ms = 350")
-    project = load_staging(tmp_path, "http://127.0.0.1:9", quiescence=short_window)
+    project = load_staging(tmp_path, "http://127.0.0.1:9", quiescence=QUIESCENCE_TABLE)
     read, calls = counting_reader()
 
-    def slow_third_read():
-        snapshot = read()
+    async def read_in_worker(reader):
+        snapshot = reader()
         if calls["reads"] == 3:
-            time.sleep(0.5)
+            # This read can only end when the outer operation cancels it.
+            await asyncio.Event().wait()
         return snapshot
 
-    outcome = await await_quiescence(project, slow_third_read, {})
+    monkeypatch.setattr("duress.external.quiescence.asyncio.to_thread", read_in_worker)
+    outcome = await await_quiescence(project, read, {})
 
     assert calls["reads"] == 3
     assert not outcome.established

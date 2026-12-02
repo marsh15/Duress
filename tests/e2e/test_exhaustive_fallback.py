@@ -66,6 +66,8 @@ BAD_CITATIONS = {
 }
 
 
+pytestmark = pytest.mark.slow
+
 @pytest.mark.asyncio
 async def test_all_citations_rejected_falls_back_to_real_exhaustive_set(tmp_path):
     calls: list[httpx.Request] = []

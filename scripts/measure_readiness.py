@@ -139,7 +139,7 @@ async def measure_local(trials: int, target: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     while len(rows) < trials:
         result = await run_target_scenario(workspace, target_id=target, template_id="S1", policy="explore")
-        for observation, verdict in zip(result.observations, result.verdicts):
+        for observation, verdict in zip(result.observations, result.verdicts, strict=False):
             rows.append({
                 "trial_id": observation.trial_id,
                 "status": verdict.status,

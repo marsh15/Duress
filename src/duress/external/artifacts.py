@@ -1,7 +1,6 @@
 """external-dna@1 integrity and semantic compatibility; no executable artifacts."""
 from __future__ import annotations
 
-import copy
 import hashlib
 from pathlib import Path
 from typing import Any, Literal

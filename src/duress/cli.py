@@ -12,7 +12,7 @@ from typing import Any
 
 import typer
 
-from . import limits as limits_module
+from .external.commands import install as _install_external_commands
 from .models import ScenarioResult
 from .replay import replay_exit_code
 from .services import (
@@ -79,7 +79,7 @@ def _print_result(result: ScenarioResult) -> None:
         typer.echo("reasons   " + ", ".join(result.result.reasons))
     typer.echo("")
     typer.echo(f"{'trial':<18}{'verdict':<14}{'reasons'}")
-    for observation, verdict in zip(result.observations, result.verdicts):
+    for observation, verdict in zip(result.observations, result.verdicts, strict=False):
         typer.echo(
             f"{observation.trial_id:<18}{verdict.status:<14}{', '.join(verdict.reasons)}"
         )
@@ -332,7 +332,7 @@ def investigate_command(
             export_run(record,output=output)
         except (ValueError,OSError,ImportError) as exc:
             typer.echo(f"error: {exc}",err=True)
-            raise typer.Exit(3)
+            raise typer.Exit(3) from None
         emit(record,json_output)
         raise typer.Exit(EXIT_CODES[record["verdict"]])
     if not target:
@@ -561,14 +561,13 @@ def _external_operation(action: str, config: Path, dna: str, *, candidate_config
             result=asyncio.run(getattr(artifacts,action)(config,document))
     except (ValueError,OSError,ImportError) as exc:
         emit({"outcome":"ERROR","reason":str(exc)},json_output)
-        raise typer.Exit(3)
+        raise typer.Exit(3) from None
     emit(result,json_output)
     codes={"REPRODUCED":1,"DIFFERENT_FAILURE":1,"NOT_REPRODUCED":0,"VERIFIED":0,"NOT_VERIFIED":1,
            "REDUCED":0,"NOT_REDUCED":0,"INCONCLUSIVE":2,"REJECTED":4}
     raise typer.Exit(codes[result["outcome"]])
 
 
-from .external.commands import install as _install_external_commands
 _install_external_commands(app,dna_app)
 
 
