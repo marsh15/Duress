@@ -24,9 +24,9 @@ Before a GitHub checkpoint, inspect `git diff --check`, execute focused page/API
 
 ## Render
 
-The repository contains `render.yaml` for a Docker Free service with `/api/health` as its health check. Render generates the demo token. Free compute does not cap all workspace/bandwidth/build charges; follow the [$0 deployment handoff](openfire/RENDER_HANDOFF.md), inspect account billing, and do not upgrade without explicit approval. Provider credentials are unnecessary for cached or exhaustive investigation, replay and verification. Live investigation uses `DURESS_LLM_BASE_URL`, `DURESS_LLM_MODEL` and optional `DURESS_LLM_API_KEY`; genuine hosted inference remains unverified. Bind `DURESS_ROOT=/app` and use `/tmp/duress` as ephemeral runtime storage. Logs go to the existing uvicorn stdout/stderr stream; generated evidence stays in the runtime home, outside Git.
+The repository contains `render.yaml` for a Docker Free service with `/api/health` as its health check. Render generates the demo token. Free compute does not cap all workspace/bandwidth/build charges; follow the [$0 deployment handoff](archive/openfire/RENDER_HANDOFF.md), inspect account billing, and do not upgrade without explicit approval. Provider credentials are unnecessary for cached or exhaustive investigation, replay and verification. Live investigation uses `DURESS_LLM_BASE_URL`, `DURESS_LLM_MODEL` and optional `DURESS_LLM_API_KEY`; genuine hosted inference remains unverified. Bind `DURESS_ROOT=/app` and use `/tmp/duress` as ephemeral runtime storage. Logs go to the existing uvicorn stdout/stderr stream; generated evidence stays in the runtime home, outside Git.
 
-The public Free deployment is claimed only for the scope recorded in the [public release record](release/2026-10-27-public/README.md). The local Docker checks do not establish hosted capacity, performance or availability.
+The public Free deployment is claimed only for the scope recorded in the [public release record](archive/release/2026-10-27-public/README.md). The local Docker checks do not establish hosted capacity, performance or availability.
 
 ## Data and access
 
@@ -44,19 +44,14 @@ The default quotas are three operations per IP per hour and thirty per IP per da
 
 On startup, queued or running jobs whose recorded process is gone become failed with `interrupted_by_restart`. Recovery preserves live owners and unreadable process identities. Legacy jobs without ownership metadata follow the original restart rule. Shutdown cancels owned tasks and awaits target cleanup. These jobs do not resume automatically. Normal browser navigation leaves server-side work running. A missing or expired record returns 404; the UI reports unavailable progress instead of claiming completion.
 
-## Public release status and remaining account checks
+## Public deployment validation
 
-The existing owner-operated Free service at https://duress.onrender.com serves verified executor commit `344db907adfb61519cab7023ce6db3772dcc3824`. Health, the redesigned UI/assets/fonts, desktop/mobile dark/light states and one real bounded cached investigation passed the scoped public acceptance. That investigation completed in 330.72 seconds with the expected business FAIL, 31 attempts/30 valid/one invalid target-unavailable attempt, and portable Failure DNA. [Exact exported public evidence](release/2026-10-27-public/README.md).
+The October Free-tier run completed a bounded cached investigation with a business FAIL, 30 valid trials and one invalid `harness:target_unavailable` trial. Its release record describes that deployment. The latest read-only smoke confirmed that the service still reports `0.2.0b1`. [October acceptance record](archive/release/2026-10-27-public/README.md)
 
-Authenticated public replay and correction verification remain pending owner execution with the private demo token. The available agent browser cannot inspect Render Billing: the owner confirms Free and Billing reviewed, while credit eligibility/expiry, current charges and future exposure remain independently unverified. Paid resources are not authorized. Keep one worker, the generated private token, quotas and loopback-only targets. Preserve the working service; documentation-only checkpoints use `[skip render]` to avoid replacing its ephemeral records. GitHub CI is separate and remains enabled.
+After a deploy, run `scripts/smoke.sh https://duress.onrender.com`. With the authorized token in the environment, supply `--dna showcase/dna/e8007dd56adae8ae.json` to exercise replay and verify-fix. Read-only public smoke and local browser coverage are recorded separately from authenticated hosted acceptance.
 
-Runtime files are lost on restart/redeploy/idle spin-down; download DNA before those events. A previous verified commit can be manually redeployed for rollback. Genuine Duress hosted-model interoperability and the live-versus-exhaustive experiment remain unverified; cached/exhaustive synthetic execution does not need model credentials. The live path is covered by local mock-provider tests (`tests/integration/test_live_mock_server.py`) and by `scripts/live_llm_check.py` and `scripts/compare_modes.py`, which the owner runs with a real key. No real provider has been called.
+For readiness timing, run a cached investigation and export its record. Pass that record to `scripts/measure_readiness.py --from-record` to summarize per-phase timings. The October trial lacked per-phase logs, so readiness-budget expiry remains a hypothesis. [Invalid trial investigation](investigations/INVALID_TRIAL.md)
 
-Open items:
-
-- The one invalid public trial (`harness:target_unavailable` in `inv-20261027T134459-5dffbe`) is diagnosed in [INVALID_TRIAL.md](investigations/INVALID_TRIAL.md) as a probable readiness-budget expiry. A slow cold start is the leading hypothesis, but it is unproven: per-phase timings and target logs were not retained. Trial rows now record per-phase timings so the next occurrence can be measured; no budget change is made without measurements. Non-PASS trials already keep `target.log` under `evidence/`; export it before the Free instance restarts.
-- A repair-call `transport_error` is now recorded as `transport_error` (fixed in `orchestrator.py`; regression test no longer xfail).
-- `docs/productization/core-freeze.json` was re-frozen to the current hashes of seven files that had drifted (`cli.py`, `orchestrator.py`, `external/{manifest,reporting,services,web}.py`, `web/__init__.py`); the runner, oracle, preflight, replay and invariant core hashes were not changed.
-- Authenticated public replay and correction verification are pending owner operation with the private token.
+Free instances may sleep and lose their runtime files on restart or redeploy. Download DNA before replacing an instance. Keep the previous verified commit available for rollback. The [README limitations](../README.md#known-limitations) describe provider and deployment constraints.
 
 Build published distributions from an exact clean Git export. The packaging rules exclude local agent workspaces and respect repository ignore patterns when selecting wheel resources. CI checks local-workspace exclusion and compares the direct wheel with the wheel built from the source distribution. Validate archive contents and checksums before uploading release assets.

@@ -279,7 +279,7 @@ def _scenario_entry(spec: ScenarioSpec, built_id: str, selected_by: str) -> dict
 
 def _trial_rows(result: ScenarioResult) -> list[dict[str, Any]]:
     rows = []
-    for observation, verdict in zip(result.observations, result.verdicts):
+    for observation, verdict in zip(result.observations, result.verdicts, strict=False):
         rows.append(
             {
                 "trial_id": observation.trial_id,
@@ -408,7 +408,7 @@ async def _investigate(
 
     explore = limits_module.POLICIES["explore"]
     results: list[ScenarioResult] = []
-    for index, (spec, built) in enumerate(built_list):
+    for index, (_, built) in enumerate(built_list):
         entry = record["scenarios"][index]
         if record["trials_used"] + explore.max_attempts > ctx.trial_cap:
             entry["status"] = "skipped"

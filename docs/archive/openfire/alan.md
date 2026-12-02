@@ -1,6 +1,6 @@
 # Alan integration and provenance
 
-Duress includes a reusable [Duress Reliability Check skill](../../skills/duress-reliability-check/SKILL.md) for Alan users. It operates the existing local CLI: one bounded check, machine-readable evidence, and optional Failure DNA replay/candidate verification. It preserves PASS, FAIL, INCONCLUSIVE and operational errors. It requires a prepared checkout; it does not install software or implement an inference adapter.
+Duress includes a reusable [Duress Reliability Check skill](../../../skills/duress-reliability-check/SKILL.md) for Alan users. It operates the existing local CLI: one bounded check, machine-readable evidence, and optional Failure DNA replay/candidate verification. It preserves PASS, FAIL, INCONCLUSIVE and operational errors. It requires a prepared checkout; it does not install software or implement an inference adapter.
 
 **Fresh invocation status, 2026-10-27: unverified.** The skill was authored and its frontmatter checked, but this session could not complete import or submit a model request through Alan Desktop's UI automation. No fresh Alan session ID, CLI execution, exit code, investigation, replay or candidate-verification result is claimed. This is an application/UI-automation blocker, not a lack of user authorization for normal signed-in Alan credits.
 

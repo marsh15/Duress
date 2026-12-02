@@ -54,6 +54,9 @@ jobs:
       - name: Sync locked development environment
         run: uv sync --locked --all-groups --extra postgresql
 
+      - name: Lint production code and maintenance scripts
+        run: uv run --locked ruff check src targets scripts
+
       - name: Audit locked dependencies
         run: uv audit --locked
 

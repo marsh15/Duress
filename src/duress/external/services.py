@@ -10,11 +10,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-import httpx
 
 from ..aggregation import aggregate
 from ..limits import POLICIES, Policy
-from ..models import FailureSignature, TrialVerdict, Violation, canonical_sha256
+from ..models import FailureSignature, TrialVerdict, Violation
 from .contract import Snapshot, evaluate
 from .lifecycle import ExternalSupervisor
 from .manifest import LoadedProject, Scenario, load_project

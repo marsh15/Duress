@@ -169,7 +169,7 @@ def test_new_investigation_replay_verify_reduce_and_differential(page, server):
     page.wait_for_url('**/investigations/' + investigation_id)
     # Progress lives in persisted records and survives browser navigation.
     page.goto('/')
-    page.goto('/investigations/' + investigation_id)
+    page.goto('/investigations/' + investigation_id, wait_until='domcontentloaded', timeout=45_000)
     expect(page.get_by_role('heading', name='Lifecycle · Completed')).to_be_visible(timeout=180_000)
     expect(page.locator('.verdict-plate')).to_have_text('FAIL')
     expect(page.locator('main')).to_contain_text('authored cached fixture')

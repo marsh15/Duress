@@ -776,7 +776,7 @@ def select_scenarios(
     for hypothesis in hypotheses:
         if not hypothesis.usable:
             continue
-        for scenario_id, spec in zip(hypothesis.scenario_ids, hypothesis.scenario_specs):
+        for scenario_id, spec in zip(hypothesis.scenario_ids, hypothesis.scenario_specs, strict=False):
             if scenario_id in seen:
                 continue
             seen.add(scenario_id)

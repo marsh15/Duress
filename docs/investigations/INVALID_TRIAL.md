@@ -1,6 +1,6 @@
 # INVALID trial diagnosis: `harness:target_unavailable` in `inv-20261027T134459-5dffbe`
 
-Scope: the public Free-tier cached investigation recorded in `docs/release/2026-10-27-public/`. It used 31 attempts: 30 valid and one INCONCLUSIVE attempt with reason `harness:target_unavailable` ([README](../release/2026-10-27-public/README.md), line 11).
+Scope: the public Free-tier cached investigation recorded in `docs/release/2026-10-27-public/`. It used 31 attempts: 30 valid and one INCONCLUSIVE attempt with reason `harness:target_unavailable` ([README](../archive/release/2026-10-27-public/README.md), line 11).
 
 **Conclusion.** The invalid attempt was a readiness-budget expiry: the freshly spawned target process was still alive after the 10 s readiness budget without answering `/healthz` with the expected instance. The most likely cause is a slow cold start on the Free instance, which has roughly 12x the per-trial cost of a local run. The retained evidence does not prove this (no per-phase timing or target log was kept). The verdict was not affected. The harness classified the attempt correctly, so no source change was made. The regression test covers the failure mode.
 

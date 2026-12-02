@@ -96,13 +96,13 @@ The completed example `inv-20261027T044209-843af6` was started through the redes
 used an authored cached proposal, executed its trials, completed with business verdict
 FAIL, and produced DNA including `0edb63c480dbc29b`.
 
-- [Dark overview](screenshots/overview-dark.png)
-- [Light overview](screenshots/overview-light.png)
-- [Completed investigation](screenshots/investigation-completed.png)
-- [Failure DNA](screenshots/failure-dna.png)
-- [Configured delivery sequence](screenshots/delivery-sequence.png)
-- [Mobile setup](screenshots/mobile-setup.png)
-- [Silent walkthrough](screenshots/walkthrough.mp4)
+- [Dark overview](../archive/design/screenshots/overview-dark.png)
+- [Light overview](../archive/design/screenshots/overview-light.png)
+- [Completed investigation](../archive/design/screenshots/investigation-completed.png)
+- [Failure DNA](../archive/design/screenshots/failure-dna.png)
+- [Configured delivery sequence](../archive/design/screenshots/delivery-sequence.png)
+- [Mobile setup](../archive/design/screenshots/mobile-setup.png)
+- [Silent walkthrough](../archive/design/screenshots/walkthrough.mp4)
 
 The walkthrough navigates actual completed evidence and setup views. It is not a recording
 of a fresh replay, and does not imply a live model ran. Historical release measurements
@@ -152,7 +152,7 @@ The [final visual quality pass](quality-pass/README.md) records subsequent usabi
 
 ## Integrated release acceptance
 
-The [final integration record](../release/2026-10-27-integrated/README.md) supersedes the
+The [final integration record](../archive/release/2026-10-27-integrated/README.md) supersedes the
 earlier PR-state notes above. PR #2 merged normally; PR #3 was reconciled with main.
 The final narrow-screen pass corrected long trial identifiers and explanation overflow.
 252 route/theme/viewport states now fit their pages; 28 axe route/theme scans report no

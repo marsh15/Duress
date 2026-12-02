@@ -1,7 +1,7 @@
 """The trust core must still match the hashes pinned in docs/productization/core-freeze.json.
 
 A change to any of these files alters what a verdict means. If one is intentional, say so
-in the commit, re-freeze the manifest, and record why in docs/COMPLETION_AUDIT.md or the
+in the commit, re-freeze the manifest, and record why in docs/archive/COMPLETION_AUDIT.md or the
 release evidence. The wider manifest also pins application code (CLI, API, web); those
 hashes are refreshed with the manifest but do not gate this test.
 """

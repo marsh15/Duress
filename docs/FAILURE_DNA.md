@@ -100,7 +100,7 @@ original schedule records `characterization.black_box_rate` outside its hashed
 reproducer. Reduction metadata links original, candidate, primary and reduction
 record IDs without changing the original identity.
 
-See [M3/M4 backend](M3_M4.md) for the bounded algorithm and
+See [M3/M4 backend](archive/M3_M4.md) for the bounded algorithm and
 [backend handoff](BACKEND_HANDOFF.md) for API/CLI schemas and retrieval.
 
 ## Web application (M6 release snapshot at upstream commit 4743a5e)

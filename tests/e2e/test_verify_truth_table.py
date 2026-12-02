@@ -33,6 +33,8 @@ async def verify(document, vulnerable: str, candidate: str, workdir: Path):
         )
 
 
+pytestmark = pytest.mark.slow
+
 @pytest.mark.asyncio
 async def test_vulnerable_to_fixed_is_verified(dna_artifact, tmp_path):
     document, _ = dna_artifact

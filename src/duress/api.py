@@ -114,9 +114,9 @@ class RateLimiter:
 
     def allow(self, key: str, *, consume: bool = True) -> bool:
         now = self.clock()
-        for bucket, window, quota in (
-            (self.hour, 3600.0, self.per_ip_per_hour),
-            (self.day, 86400.0, self.per_day),
+        for bucket, window in (
+            (self.hour, 3600.0),
+            (self.day, 86400.0),
         ):
             if now >= self.next_cleanup:
                 for inactive in [name for name, dates in bucket.items() if now - dates[-1] >= window]:

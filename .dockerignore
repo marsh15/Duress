@@ -20,3 +20,5 @@ brag-output*/
 **/.recovery/
 **/.env
 **/.env.*
+
+docs/archive/

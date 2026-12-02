@@ -2,7 +2,7 @@
 
 Tagline: **Put your integrations under pressure. Keep the proof.**
 
-The [silent walkthrough](screenshots/duress-walkthrough.webm) and [screenshots](screenshots/) show the real application browsing saved results from an executed local browser journey. They are not a recording of hosted inference or a new experiment started by the capture script. The authored fixture provenance is visible. The separate M2 showcase screen remains labelled historical.
+The [72-second walkthrough](https://marsh15.github.io/Duress/demo.html) shows the current timetable UI rendering completed local records. The silent video uses captions to identify the business failure, portable Failure DNA, and verified candidate. [MP4](screenshots/duress-walkthrough.mp4) · [Screenshots](screenshots/)
 
 ## Three-minute live storyline
 
@@ -13,7 +13,7 @@ The [silent walkthrough](screenshots/duress-walkthrough.webm) and [screenshots](
 5. **Carry and replay the proof.** Open generated DNA, inspect ordering, faults, expectations, and violation rows, then download it. Replay against fresh vulnerable processes. The observed release record reproduced the same signature in 10/10 valid replay trials.
 6. **Check the repair.** Verify the corrected target. The observed result re-established the control in 5/5 valid trials, then observed no failures in 20 valid candidate trials. Read the conditional statement; VERIFIED is bounded evidence for this reproducer.
 7. **Explain a reduction that cannot remove a delivery.** Start bounded reduction. In this run, every removal violated the party-released rendezvous conditions. NOT_REDUCED retained the original DNA. Its separate fault-free characterization observed the same failure in 10/10 valid trials. This is empirical evidence on this host, not a global failure-rate claim.
-8. **Show a successful removal separately.** The [latency reduction](release/2026-10-27/accepted-reduction/record.json) removed one of three deliveries, passed independent revalidation, and produced a separately downloadable artifact that replayed in a fresh home. Its claim remains bounded to admissible single-delivery removal.
+8. **Show a successful removal separately.** The [latency reduction](archive/release/2026-10-27/accepted-reduction/record.json) removed one of three deliveries, passed independent revalidation, and produced a separately downloadable artifact that replayed in a fresh home. Its claim remains bounded to admissible single-delivery removal.
 9. **Expose the naive repair.** Compare fixes using Explore. S3 passed on naive_fix, but S5 failed: deduplicating an event ID did not deduplicate the business effect across different events. Corrected passed both. S9 passed all three; the nine observed cells agreed with the registered expectations.
 
 ## Reproduce the recording
@@ -36,4 +36,4 @@ The script only reads APIs and pages and captures their rendering. It refuses an
 
 The isolated browser acceptance fixture raises its local operation quota to complete the entire journey. Public defaults remain three operations per IP per hour and thirty per IP per day; plan a public recording within that quota. Browser navigation does not cancel server-side operations. Enter an authorized token for exhaustive/live and replay/verification/reduction/comparison when configured.
 
-The public Free deployment at https://duress.onrender.com is verified for the scope in the [public release record](release/2026-10-27-public/README.md): one bounded cached investigation, with one invalid trial. Authenticated public replay and correction remain pending owner operation. Hosted inference was not accessible, and no hosted model result is claimed. [Release records](release/2026-10-27/) preserve the observed local results; [EVIDENCE.md](EVIDENCE.md) and [FINAL_RUNTIME.md](FINAL_RUNTIME.md) record checks and limitations.
+The hosted application and the local recording have separate acceptance records. For deployment status, read-only smoke and authenticated verification, see [Operations](OPERATIONS.md#public-deployment-validation). [Historical release records](archive/release/) preserve the original observations.

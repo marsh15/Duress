@@ -64,7 +64,7 @@ def install(app: typer.Typer, dna_app: typer.Typer):
             path=initialize(directory,project)
         except (ValueError,OSError) as exc:
             typer.echo(f"error: {exc}",err=True)
-            raise typer.Exit(3)
+            raise typer.Exit(3) from None
         typer.echo(f"Created {path}. Next: duress doctor --config {path}")
 
     @app.command("doctor")
@@ -75,7 +75,7 @@ def install(app: typer.Typer, dna_app: typer.Typer):
             result=asyncio.run(diagnose(config))
         except (ValueError,OSError,ImportError) as exc:
             emit({"configuration":"invalid","reason":str(exc)},json_output)
-            raise typer.Exit(3)
+            raise typer.Exit(3) from None
         emit(result,json_output)
         raise typer.Exit(0 if result["configuration"]=="valid" else 2)
 
@@ -89,7 +89,7 @@ def install(app: typer.Typer, dna_app: typer.Typer):
             result=register_project(config)
         except (ValueError,OSError) as exc:
             typer.echo(f"error: {exc}",err=True)
-            raise typer.Exit(3)
+            raise typer.Exit(3) from None
         emit(result,json_output)
 
     @app.command("check")
@@ -107,7 +107,7 @@ def install(app: typer.Typer, dna_app: typer.Typer):
             export_run(result,output=output,junit_path=junit_path,artifacts=artifacts,config=config)
         except (ValueError,OSError,ImportError) as exc:
             emit({"outcome":"ERROR","reason":str(exc)},json_output)
-            raise typer.Exit(3)
+            raise typer.Exit(3) from None
         emit(result,json_output)
         raise typer.Exit({"PASS":0,"FAIL":1,"INCONCLUSIVE":2}[result["verdict"]])
 
@@ -129,10 +129,16 @@ def install(app: typer.Typer, dna_app: typer.Typer):
         """Diagnose/reconcile records, dry-run retention, and integrity-checked export/import."""
         with config_errors():
             store=ProjectStore(load_project(config).manifest.duress.project)
-            if action=="diagnostics": result=store.diagnostics()
-            elif action=="reconcile": result=store.reconcile()
-            elif action=="cleanup": result=store.cleanup(retain_days,dry_run=not apply)
-            elif action=="export" and destination: result={"path":str(store.export_to(destination))}
-            elif action=="import" and destination and source: result=store.import_from(source,destination)
-            else: raise typer.BadParameter("action is diagnostics/reconcile/cleanup/export/import; export needs destination, import also source")
+            if action=="diagnostics":
+                result=store.diagnostics()
+            elif action=="reconcile":
+                result=store.reconcile()
+            elif action=="cleanup":
+                result=store.cleanup(retain_days,dry_run=not apply)
+            elif action=="export" and destination:
+                result={"path":str(store.export_to(destination))}
+            elif action=="import" and destination and source:
+                result=store.import_from(source,destination)
+            else:
+                raise typer.BadParameter("action is diagnostics/reconcile/cleanup/export/import; export needs destination, import also source")
         emit(result)

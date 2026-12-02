@@ -9,7 +9,6 @@ import asyncio
 import hashlib
 import hmac
 import os
-import secrets
 import shutil
 import sys
 import subprocess
@@ -20,8 +19,6 @@ from typing import Any
 
 import httpx
 
-from ..limits import DEFAULT_LIMITS
-from ..provider_stub import free_port
 from ..runner import run_schedule
 from ..store import (
     Pidfile,

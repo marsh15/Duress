@@ -13,7 +13,7 @@ These files are exact saved records from a passing **real local browser journey*
 
 The reduction's unchanged schedule is meaningful: removing a delivery would change the rendezvous party conditions. No smaller artifact or global minimality is asserted. The independent reducer regression also exercises accepted reduced artifacts and failed revalidation; those automated checks are reported in the release test evidence, not inferred from this NOT_REDUCED example.
 
-The [screenshots](../../screenshots/) and [silent walkthrough](../../screenshots/duress-walkthrough.webm) browse these completed records in the actual application. The separate `recorded-evidence.png` shows the clearly labelled historical M2 showcase. The capture script starts no new experiment.
+The [screenshots](../../../screenshots/) and [silent walkthrough](../../../screenshots/duress-walkthrough.webm) browse these completed records in the actual application. The separate `recorded-evidence.png` shows the clearly labelled historical M2 showcase. The capture script starts no new experiment.
 
 ## Replay the portable artifact in an empty home
 
@@ -27,7 +27,7 @@ DURESS_HOME="$release_home" uv run --python 3.12 duress verify-fix 0edb63c480dbc
 
 REPRODUCED returns exit code 1 deliberately; VERIFIED returns 0. The artifact contains the reproduction conditions, not a promise of correctness on other schedules or environments. Digests detect alteration, not authenticity. No runtime API credentials are included.
 
-See [executed gates](../../EVIDENCE.md), [runtime verification](../../FINAL_RUNTIME.md), and [demo instructions](../../DEMO.md) for exact commands and external prerequisites.
+See [executed gates](../../../EVIDENCE.md), [runtime verification](../../../FINAL_RUNTIME.md), and [demo instructions](../../../DEMO.md) for exact commands and external prerequisites.
 
 ## Additional final acceptance
 

@@ -231,18 +231,17 @@ async def test_c10_rendezvous_releases_by_parties_then_timeout_then_not_at_all(s
         {"pay_A1": {"id": "pay_A1", "order_id": "order_A", "amount": 5000, "currency": "INR", "status": "captured"}},
         default_rendezvous=RendezvousRule(parties=2, timeout_ms=1000),
     )
+    url = f"{stub.base_url}/t/{trial_id}/v1/payments/pay_A1"
     async with httpx.AsyncClient() as client:
-        await asyncio.gather(
-            client.get(f"{stub.base_url}/t/{trial_id}/v1/payments/pay_A1"),
-            client.get(f"{stub.base_url}/t/{trial_id}/v1/payments/pay_A1"),
-        )
-    stats = stub.stats(trial_id)
-    assert stats["released_by"] == "parties"
-    assert stats["arrivals"] == 2
-    started = time.monotonic()
-    async with httpx.AsyncClient() as client:
-        await client.get(f"{stub.base_url}/t/{trial_id}/v1/payments/pay_A1")
-    assert time.monotonic() - started < 0.05  # later calls are not held
+        await asyncio.gather(client.get(url), client.get(url))
+        stats = stub.stats(trial_id)
+        assert stats["released_by"] == "parties"
+        assert stats["arrivals"] == 2
+
+        # Subsequent calls bypass the gate without waiting for another party.
+        response = await client.get(url)
+        assert response.status_code == 200
+        assert stub.stats(trial_id)["arrivals"] == 2
     stub.retire(trial_id)
 
     trial_id = "rvto-" + uuid.uuid4().hex[:8]
