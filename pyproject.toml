@@ -88,3 +88,5 @@ ignore = ["E501"]
 # Keep the pinned trust-core sources byte-for-byte intact.
 "src/duress/target.py" = ["B905"]
 "src/duress/invariants/payments_ref_v1.py" = ["F401"]
+# The authored proposal cache fingerprints reference target source files.
+"targets/razorpay_ref/common/db.py" = ["B905"]

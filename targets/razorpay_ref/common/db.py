@@ -67,4 +67,4 @@ def init_db(db_path: str | Path, seed_path: str | Path, variant: str) -> None:
 def rows_as_dicts(conn: sqlite3.Connection, sql: str, params: tuple[Any, ...] = ()) -> list[dict]:
     cur = conn.execute(sql, params)
     columns = [d[0] for d in cur.description]
-    return [dict(zip(columns, row, strict=False)) for row in cur.fetchall()]
+    return [dict(zip(columns, row)) for row in cur.fetchall()]
