@@ -1,7 +1,6 @@
 """M4 differential service and a real negative verify-fix control."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest

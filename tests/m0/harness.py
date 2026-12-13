@@ -179,7 +179,7 @@ def _read_rows(db_path: Path, sql: str, params: tuple = ()) -> list[dict]:
     try:
         cur = conn.execute(sql, params)
         columns = [d[0] for d in cur.description]
-        return [dict(zip(columns, row)) for row in cur.fetchall()]
+        return [dict(zip(columns, row, strict=True)) for row in cur.fetchall()]
     finally:
         conn.close()
 

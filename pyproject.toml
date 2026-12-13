@@ -22,10 +22,11 @@ duress = "duress.cli:app"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.16",
     "playwright>=1.48",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
-    "ruff>=0.15,<0.16",
+    "ruff>=0.17,<0.18",
 ]
 
 [build-system]
@@ -70,6 +71,7 @@ showcase = "duress/resources/showcase"
 [tool.pytest.ini_options]
 pythonpath = [".", "src", "targets"]
 asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["targets/razorpay_ref/tests", "tests"]
 addopts = "-ra"
 markers = [
@@ -90,3 +92,7 @@ ignore = ["E501"]
 "src/duress/invariants/payments_ref_v1.py" = ["F401"]
 # The authored proposal cache fingerprints reference target source files.
 "targets/razorpay_ref/common/db.py" = ["B905"]
+
+[tool.uv]
+# Supply-chain cooldown: resolve only releases at least two weeks old.
+exclude-newer = "14 days"

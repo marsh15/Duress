@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from duress.external.manifest import Delivery, Manifest, Scenario, Target
+from duress.external.manifest import Delivery, Scenario, Target
 
 
 def scenario(**kwargs):

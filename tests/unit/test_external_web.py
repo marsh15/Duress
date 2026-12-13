@@ -251,7 +251,8 @@ def test_workbench_reconciles_registered_orphaned_queue_on_start(tmp_path,monkey
     store=ProjectStore('ticket-service',home)
     store.save('operations',{'status':'queued'},'orphan-queue')
     path=store.home/'operations'/'orphan-queue.json'
-    record=json.loads(path.read_text());record['owner']={'pid':2_000_000_000,'start_time':'gone'}
+    record=json.loads(path.read_text())
+    record['owner']={'pid':2_000_000_000,'start_time':'gone'}
     path.write_text(json.dumps(storage._seal_record(record)))
     client=_client(home=home)
     assert client.app.state.external_recovery['ticket-service']['count']==1

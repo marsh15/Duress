@@ -95,7 +95,7 @@ def test_failure_dna_measures_only_the_exported_signature(external_project):
 @pytest.mark.asyncio
 async def test_failure_dna_is_exact_portable_and_rejects_changed_rules(external_project,tmp_path,monkeypatch):
     import copy
-    from duress.external.artifacts import build_dna,preflight,replay
+    from duress.external.artifacts import build_dna,preflight
     from duress.external.manifest import ExternalDelivery
     from duress.external.services import run_series
     from duress.external.storage import ProjectStore
@@ -112,10 +112,12 @@ async def test_failure_dna_is_exact_portable_and_rejects_changed_rules(external_
     store=ProjectStore(project.manifest.duress.project)
     store.save('dna',dna,dna['dna_id'])
     assert store.load('dna',dna['dna_id'])['payload']==dna
-    tampered=copy.deepcopy(dna); tampered['reproducer']['adapters']['dispatcher']='exec@999'
+    tampered=copy.deepcopy(dna)
+    tampered['reproducer']['adapters']['dispatcher']='exec@999'
     with pytest.raises(ValueError,match='integrity'):
         preflight(tampered,project)
-    changed=copy.deepcopy(dna); changed['characterization']['p0']=0.2
+    changed=copy.deepcopy(dna)
+    changed['characterization']['p0']=0.2
     with pytest.raises(ValueError,match='metadata'):
         preflight(changed,project)
     original_read=Path.read_bytes
@@ -141,7 +143,6 @@ def test_literal_fixture_secrets_are_refused_before_any_process(external_project
 
 @pytest.mark.asyncio
 async def test_init_timeout_kills_and_confirms_forked_child(external_project,tmp_path):
-    import os
     from duress.external.lifecycle import ExternalSupervisor
     from duress.limits import DEFAULT_LIMITS
     from duress.store import group_exists
@@ -194,7 +195,8 @@ async def test_expected_status_uses_terminal_response_after_retries(external_pro
 async def test_managed_delivery_ignores_ambient_http_proxy(external_project,tmp_path,monkeypatch):
     for name in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy'):
         monkeypatch.setenv(name,'http://127.0.0.1:1')
-    monkeypatch.setenv('NO_PROXY','');monkeypatch.setenv('no_proxy','')
+    monkeypatch.setenv('NO_PROXY','')
+    monkeypatch.setenv('no_proxy','')
     project=load_project(external_project)
     result=await trial(project,project.scenario('normal'),tmp_path/'runtime')
     assert result['verdict']['status']=='PASS',result['verdict']
