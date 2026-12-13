@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from duress.profiles import ProfileRegistry
 
 
@@ -57,3 +59,17 @@ def test_command_formatting(registry, tmp_path):
     assert "--port" in command
     assert command[command.index("--port") + 1] == "12345"
     assert command[command.index("--workers") + 1] == "1"
+
+
+def test_bundled_targets_do_not_inherit_server_credentials(registry, monkeypatch):
+    from duress.target import _base_env
+
+    monkeypatch.setenv("DURESS_DEMO_TOKEN", "server-only-token")
+    monkeypatch.setenv("DURESS_LLM_API_KEY", "server-only-key")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "server-only-secret")
+    monkeypatch.setenv("LANG", "C.UTF-8")
+    env = _base_env(registry.get("razorpay-vulnerable"))
+    assert not {"DURESS_DEMO_TOKEN", "DURESS_LLM_API_KEY", "AWS_SECRET_ACCESS_KEY"} & env.keys()
+    assert env["LANG"] == "C.UTF-8"
+    assert env["PYTHONUNBUFFERED"] == "1"
+    assert env["PYTHONPATH"].split(os.pathsep)[0].endswith("targets")

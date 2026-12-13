@@ -80,8 +80,13 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# Bundled targets receive only these inherited variables plus the values set
+# below, so server credentials (demo token, provider key) never reach them.
+_INHERITED_ENV = ("PATH", "PYTHONPATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "SYSTEMROOT")
+
+
 def _base_env(profile: TargetProfile) -> dict[str, str]:
-    env = os.environ.copy()
+    env = {name: os.environ[name] for name in _INHERITED_ENV if name in os.environ}
     targets = str(profile.cwd / "targets")
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = targets + (os.pathsep + existing if existing else "")

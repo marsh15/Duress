@@ -87,7 +87,7 @@ Failure DNA carries the scenario, fixtures, compatibility metadata, and observed
 ## Verify and package
 
 ```bash
-uv run --locked ruff check src targets scripts
+uv run --locked ruff check src targets scripts tests
 DURESS_RECORD_MEASUREMENTS=0 uv run --locked pytest -q tests/unit targets/razorpay_ref/tests
 DURESS_RECORD_MEASUREMENTS=0 uv run --locked pytest -q -m 'not browser'
 uv run --locked playwright install chromium
@@ -122,7 +122,7 @@ The container listens on `$PORT` (default `8000`). Managed targets stay on loopb
 - Live proposal generation is experimental. Verification uses a local OpenAI-compatible mock. Cached and exhaustive modes need no model credentials.
 - The public instance sleeps when idle and stores runtime evidence on an ephemeral filesystem. Public writes are quota-limited. Deployments behind a reverse proxy share the proxy peer's quota unless it is explicitly trusted.
 - Hosted mode serves the bundled synthetic integrations. Use the local workbench or CLI for external projects.
-- Bundled targets inherit the application environment, and the container runs as root. Run the bundled code in a dedicated demo environment. Registered external targets use an allowlisted environment.
+- Bundled and registered external targets receive an allowlisted environment, and the container runs as an unprivileged user. Bundled targets still execute repository code, so run them in a dedicated demo environment.
 - Replay and fix verification are bounded to the retained reproducer, trial policy and observed failures. See [Operations](docs/OPERATIONS.md) for deployment checks and [Failure DNA](docs/FAILURE_DNA.md) for artifact semantics.
 
 ## Project history

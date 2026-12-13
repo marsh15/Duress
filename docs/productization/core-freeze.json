@@ -45,7 +45,7 @@
     "src/duress/services.py": "9c5472142e7c3f9e024a170e8748a084359f4605fbe25a9000992f0fd7797f93",
     "src/duress/signing.py": "9c195aafa3a029166b080f5cbe1885118aec609b186098fbf453b8a0d3c4c528",
     "src/duress/store.py": "146545962b01790653918a364b13c6fa739e0c3548be6fbd3701e7578065938d",
-    "src/duress/target.py": "30a789621532406c2793e74ed446c0fa23028e226fc0e4185f7f9d41e0bafcff",
+    "src/duress/target.py": "6ad89db2cea4fcf0dae3b9dbb0b17b5f5cfed6b9a3963514fb28c47602b62aa5",
     "src/duress/verify.py": "d01ea9f507998748efa983cef2bf3b7617bc5598ae598c4af0832a19c2a1a4f3",
     "src/duress/web/__init__.py": "e7b07e3a12beb737a452a85d674bcf2c137a342f88ce4e8dc3e5653f10f01ff2"
   },
