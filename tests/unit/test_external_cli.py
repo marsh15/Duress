@@ -1,4 +1,3 @@
-from pathlib import Path
 from typer.testing import CliRunner
 from duress.cli import app
 from duress.external.onboarding import initialize

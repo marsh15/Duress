@@ -1,5 +1,4 @@
 """Presentation boundaries for retained evidence and malformed artifacts."""
-from pathlib import Path
 import json
 import sqlite3
 

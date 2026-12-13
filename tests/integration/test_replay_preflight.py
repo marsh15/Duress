@@ -7,14 +7,12 @@ check and not by the digest.
 
 from __future__ import annotations
 
-import copy
 import dataclasses
 import json
 from pathlib import Path
 
 import pytest
 
-from duress import dna as dna_module
 from duress.models import DnaDocument, canonical_sha256
 from duress.preflight import preflight_async, preflight_payload
 from duress.services import Workspace

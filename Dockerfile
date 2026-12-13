@@ -14,9 +14,18 @@ RUN uv sync --frozen --no-install-project
 COPY . .
 RUN uv sync --frozen && chmod +x scripts/*.sh
 
+# The service and its managed targets run without root. The application tree
+# stays root-owned and read-only to that user; runtime data lives in /tmp.
+RUN useradd --system --uid 10001 --no-create-home --home-dir /tmp/duress duress \
+    && mkdir -p /tmp/duress \
+    && chown duress:duress /tmp/duress
+
 ENV PATH="/app/.venv/bin:$PATH" \
     DURESS_ROOT=/app \
-    DURESS_HOME=/tmp/duress
+    DURESS_HOME=/tmp/duress \
+    HOME=/tmp/duress
+
+USER duress
 
 # The public service is the only thing bound to 0.0.0.0. Managed targets are
 # loopback-only and refused otherwise (plan P4f).

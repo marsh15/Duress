@@ -4,7 +4,7 @@ Duress observes business effects under controlled delivery conditions. HTTP succ
 
 ## Install and first run
 
-Build a wheel with `uv build --wheel`, then install that wheel into Python 3.12 (`python -m pip install /absolute/path/to/duress-0.2.0b1-py3-none-any.whl`). Add `[postgresql]` to the wheel requirement for PostgreSQL support. No checkout or current-directory resource assumption is required at runtime. A package index release has not been published.
+Download `duress-0.2.0-py3-none-any.whl` from [GitHub Releases](https://github.com/marsh15/Duress/releases/tag/v0.2.0) and check it against `SHA256SUMS`, or build one with `uv build --wheel`. Install it into Python 3.12 (`python -m pip install /absolute/path/to/duress-0.2.0-py3-none-any.whl`). Add `[postgresql]` to the wheel requirement for PostgreSQL support. No checkout or current-directory resource assumption is required at runtime. A package index release has not been published.
 
 ```bash
 mkdir owned-integration

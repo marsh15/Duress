@@ -30,7 +30,7 @@ async def test_s6_timeout_then_retry(registry, stub, tmp_path):
     )
     assert result.result.status == "FAIL"
     assert result.result.signature.check == "INV-1@1"
-    for observation, verdict in zip(result.observations, result.verdicts):
+    for observation in result.observations:
         outcomes = [attempt.outcome for attempt in observation.attempts]
         assert outcomes[0] == "timeout"
         assert len(outcomes) == 2

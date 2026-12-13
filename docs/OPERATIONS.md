@@ -8,7 +8,7 @@ The public web pages are `/`, `/targets`, `/investigations`, `/investigations/{i
 
 ## Container
 
-Build with `docker build -t duress:web .`. Start with `docker run --rm -p 8000:8000 -e PORT=8000 duress:web`. The container command expands `$PORT` and binds the public service to `0.0.0.0`; trial processes still use the existing loopback-only manager.
+Build with `docker build -t duress:web .`. Start with `docker run --rm -p 8000:8000 -e PORT=8000 duress:web`. The container command expands `$PORT` and binds the public service to `0.0.0.0`; trial processes still use the existing loopback-only manager. The image runs as the unprivileged `duress` user (UID 10001). The application tree is read-only to it, and runtime data goes to `/tmp/duress`.
 
 Run `scripts/smoke.sh http://127.0.0.1:8000` for read-only API and page checks. Add `--dna showcase/dna/e8007dd56adae8ae.json` to exercise the existing portable replay and verification endpoints with the bundled artifact. Verification requires the artifact's ID to be present in the server's workspace. Those operations consume the existing operation quota. If the server has a token configured, pass it through the `DURESS_DEMO_TOKEN` environment variable. Enter the same token in the web action panel when using the browser.
 
@@ -46,7 +46,7 @@ On startup, queued or running jobs whose recorded process is gone become failed 
 
 ## Public deployment validation
 
-The October Free-tier run completed a bounded cached investigation with a business FAIL, 30 valid trials and one invalid `harness:target_unavailable` trial. Its release record describes that deployment. The latest read-only smoke confirmed that the service still reports `0.2.0b1`. [October acceptance record](archive/release/2026-10-27-public/README.md)
+The October Free-tier run completed a bounded cached investigation with a business FAIL, 30 valid trials and one invalid `harness:target_unavailable` trial. Its release record describes that deployment. A read-only check on 13 December 2026 found `/api/health` still reporting `0.2.0b1`: the service has not been redeployed since the 0.2.0 release. Automatic deploys are off, so a manual deploy of `main` is required. Run the checks below after deploying. [October acceptance record](archive/release/2026-10-27-public/README.md)
 
 After a deploy, run `scripts/smoke.sh https://duress.onrender.com`. With the authorized token in the environment, supply `--dna showcase/dna/e8007dd56adae8ae.json` to exercise replay and verify-fix. Read-only public smoke and local browser coverage are recorded separately from authenticated hosted acceptance.
 
