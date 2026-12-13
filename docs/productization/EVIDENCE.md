@@ -41,7 +41,7 @@ Docker built successfully after starting the local daemon. The container served 
 
 GitHub initially rejected workflow job-level `runner.temp` contexts before creating jobs. Contexts were corrected, obsolete runs cancelled, and subsequent pull-request runs admitted real jobs. The reusable workflow now has its own real corrected-reference job in addition to the standalone flawed/fixed/replay/verification acceptance program. Final remote run results are reported in the release report; admission is not success.
 
-A final local wheel/sdist exists for version `0.2.0b1`; no package-index upload is claimed. No authenticated Render CLI/session or credential was available, so no Render deployment is claimed. The Docker/Render manifest remains deployable. Historical measurement/release files have no changes against the original main.
+At the time of this record a local wheel/sdist existed for version `0.2.0b1`; no package-index upload is claimed. Version 0.2.0 was later published as a GitHub release with checksums. No authenticated Render CLI/session or credential was available, so no Render deployment is claimed. The Docker/Render manifest remains deployable. Historical measurement/release files have no changes against the original main.
 
 ## Final review closure
 

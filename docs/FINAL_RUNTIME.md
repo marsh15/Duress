@@ -1,5 +1,7 @@
 # Final runtime verification
 
+> Historical record from the October 2026 beta (`0.2.0b1`). The Render deployment was verified later for the scope in the [public release record](archive/release/2026-10-27-public/README.md). The container now runs as an unprivileged user. Current deployment steps and status are in [Operations](OPERATIONS.md).
+
 This records local runtime checks for the Docker and Render release configuration. The full investigation UI is enabled. No deployment or hosted model call was made.
 
 ## Runtime contract
