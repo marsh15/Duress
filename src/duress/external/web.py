@@ -235,6 +235,7 @@ async def _run_operation(
         "project": project_id,
         "status": "running",
     }
+    worker: asyncio.Future | None = None
     try:
         _save_operation(project_id, operation_id, payload)
         async with asyncio.timeout(_OPERATION_TIMEOUT_SECONDS):
@@ -242,7 +243,10 @@ async def _run_operation(
                 result = await investigate(config, scenario_id=scenario_id)
                 payload["investigation_id"] = result.get("investigation_id")
             elif operation == "doctor":
-                result = await asyncio.to_thread(lambda: asyncio.run(doctor(config)))
+                # A thread cannot be cancelled: shield it, and hold the execution
+                # gate until it exits (see _release_gate).
+                worker = asyncio.ensure_future(asyncio.to_thread(lambda: asyncio.run(doctor(config))))
+                result = await asyncio.shield(worker)
             elif operation == "replay":
                 result = await replay(config, dna_payload or {})
             elif operation == "verify":
@@ -266,7 +270,7 @@ async def _run_operation(
         try:
             _save_operation(project_id, operation_id, payload)
         finally:
-            app.state.gate.release()
+            _release_gate(app, worker)
         raise
     except Exception:
         payload.update({"status": "failed", "error": "operation_failed"})
@@ -275,7 +279,21 @@ async def _run_operation(
             try:
                 _save_operation(project_id, operation_id, payload)
             finally:
-                app.state.gate.release()
+                _release_gate(app, worker)
+
+
+def _release_gate(app: FastAPI, worker: asyncio.Future | None) -> None:
+    """Release the execution gate, deferring it while an uncancellable worker runs."""
+    if worker is None or worker.done():
+        app.state.gate.release()
+        return
+
+    def finished(task: asyncio.Future) -> None:
+        if not task.cancelled():
+            task.exception()  # retrieved so a late failure is not logged as unhandled
+        app.state.gate.release()
+
+    worker.add_done_callback(finished)
 
 
 def _queue_operation(
@@ -452,8 +470,8 @@ def install_external(
         candidate_config: Path | None = None,
         candidate_project_id: str | None = None,
     ):
-        _require_local_request(request, mutation=True)
         _execution_allowed(settings)
+        _require_local_request(request, mutation=True)
         _, loaded = _load_registered_project(project_id)
         return _queue_operation(
             app=app,
@@ -476,8 +494,8 @@ def install_external(
         background_tasks: BackgroundTasks,
         body: EmptyRequest | None = None,
     ):
-        _require_local_request(request, mutation=True)
         _execution_allowed(settings)
+        _require_local_request(request, mutation=True)
         return _start(request, background_tasks, project_id, "doctor")
 
     @router.post("/api/projects/{project_id}/investigations", status_code=202,
@@ -488,8 +506,8 @@ def install_external(
         background_tasks: BackgroundTasks,
         body: InvestigationRequest | None = None,
     ):
-        _require_local_request(request, mutation=True)
         _execution_allowed(settings)
+        _require_local_request(request, mutation=True)
         _, loaded = _load_registered_project(project_id)
         scenario_id = body.scenario_id if body else None
         if scenario_id is not None and scenario_id not in {s.id for s in loaded.manifest.scenarios}:
@@ -512,8 +530,8 @@ def install_external(
         background_tasks: BackgroundTasks,
         body: EmptyRequest | None = None,
     ):
-        _require_local_request(request, mutation=True)
         _execution_allowed(settings)
+        _require_local_request(request, mutation=True)
         _, payload = _dna_for_action(project_id, dna_id)
         return _start(request, background_tasks, project_id, "replay", dna_payload=payload)
 
@@ -526,8 +544,8 @@ def install_external(
         background_tasks: BackgroundTasks,
         body: EmptyRequest | None = None,
     ):
-        _require_local_request(request, mutation=True)
         _execution_allowed(settings)
+        _require_local_request(request, mutation=True)
         _, payload = _dna_for_action(project_id, dna_id)
         return _start(request, background_tasks, project_id, "reduce", dna_payload=payload)
 
@@ -540,8 +558,8 @@ def install_external(
         request: Request,
         background_tasks: BackgroundTasks,
     ):
-        _require_local_request(request, mutation=True)
         _execution_allowed(settings)
+        _require_local_request(request, mutation=True)
         _, payload = _dna_for_action(project_id, dna_id)
         candidate_entry = _registry_entry(body.candidate_project_id)
         try:

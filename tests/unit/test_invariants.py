@@ -268,3 +268,10 @@ def test_every_member_has_a_clean_fixture():
     """The clean fixture must not trip any of the six members."""
     found = violations(clean_tables(), attempts=[attempt("d1")])
     assert {v.check for v in found} == set()
+
+def test_null_reference_is_reported_not_raised():
+    tables = clean_tables()
+    tables["fulfilments"].append(fulfilment(2, "order_A", None))
+    found = violations(tables, attempts=[attempt("d1")])
+    missing = [item for item in found if item.kind == "missing_reference"]
+    assert missing and ["order_A", "<null>"] in [item.entity_ids for item in missing]

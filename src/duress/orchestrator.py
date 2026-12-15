@@ -295,10 +295,11 @@ def _trial_rows(result: ScenarioResult) -> list[dict[str, Any]]:
     return rows
 
 
-def _overall(results: list[ScenarioResult]) -> str:
+def _overall(results: list[ScenarioResult], *, skipped: bool = False) -> str:
     if any(item.result.status == "FAIL" for item in results):
         return "FAIL"
-    if results and all(item.result.status == "PASS" for item in results):
+    # A scenario skipped by the trial cap was never tested, so it cannot pass.
+    if results and not skipped and all(item.result.status == "PASS" for item in results):
         return "PASS"
     return "INCONCLUSIVE"
 
@@ -540,7 +541,7 @@ async def _investigate(
         recorder.event(
             "characterize",
             f"DNA {document.dna_id}: p0={characterisation.p0} "
-            f"({characterisation.fail}/{characterisation.valid} valid)",
+            f"({characterisation.signature_fail}/{characterisation.valid} valid)",
         )
 
         # 5. Optional reduction (M4), within the same trial cap.
@@ -568,6 +569,8 @@ async def _investigate(
     # 6. Data-only explanation and overall verdict.
     record["explanation"] = investigator.template_explanation(results)
     record["explanation_source"] = "template"
-    record["verdict"] = _overall(results)
+    record["verdict"] = _overall(
+        results, skipped=any(entry.get("status") == "skipped" for entry in record["scenarios"])
+    )
     record["executed_scenario_ids"] = [item.scenario_id for item in results]
     record["exhaustive_set"] = list(EXHAUSTIVE_SET)

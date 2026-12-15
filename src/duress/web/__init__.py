@@ -7,6 +7,7 @@ by the API's workspace.
 
 from __future__ import annotations
 
+import functools
 import re
 from collections import Counter
 from pathlib import Path
@@ -25,6 +26,7 @@ _SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 _ACTIVE = {"queued", "running"}
 
 
+@functools.cache
 def _jinja_environment():
     try:
         from jinja2 import Environment, FileSystemLoader, select_autoescape

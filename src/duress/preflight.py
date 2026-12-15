@@ -360,7 +360,9 @@ def preflight_payload(
     except (KeyError, ValueError) as exc:
         return _reject("secret_unresolved", str(exc))
 
-    if document.reproducer.get("release_condition") not in ("parties", "timeout", "none"):
+    # "mixed" is what characterization records when trials released both ways;
+    # replay re-runs the schedule itself and does not depend on this label.
+    if document.reproducer.get("release_condition") not in ("parties", "timeout", "none", "mixed"):
         return _reject("invalid:schedule", "release_condition is not defined")
     try:
         scenario = dna.scenario_from_document(document, profile)

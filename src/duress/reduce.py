@@ -755,6 +755,7 @@ async def reduce_document(
         "p0": revalidation["p"],
         "valid": revalidation["valid"],
         "fail": revalidation["fail"],
+        "signature_fail": revalidation["same_signature"],
         "release_conditions": revalidation["release_conditions"],
         "trial_policy": "replay",
         "revalidated": True,
@@ -795,6 +796,7 @@ def _observations_of(
         p0=revalidation["p"],
         release_conditions=revalidation["release_conditions"],
         representative_trial=index,
+        signature_fail=revalidation["same_signature"],
     )
     return dna_module._observation_summary(characterisation)
 

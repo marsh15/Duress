@@ -266,10 +266,11 @@ async def investigate(config: Path, *, scenario_id: str | None = None,
               "target_id":project.manifest.target.id,"adapter":"external@1",
               "contract_id":project.contract.id,"contract_version":project.contract.version,
               "status":"running","scenarios":[],"dna":[],"verdict":"INCONCLUSIVE"}
-    store.save("investigations", record, run_id)
+    # Validate before saving, so a rejected request leaves no "running" record.
     scenarios = [project.scenario(scenario_id)] if scenario_id else project.manifest.scenarios
     if len(scenarios) * POLICIES[policy].max_attempts > 130:
         raise ValueError("investigation exceeds the 130-trial cap")
+    store.save("investigations", record, run_id)
     try:
         for scenario in scenarios:
             result = await run_series(project, scenario, store.home, POLICIES[policy])

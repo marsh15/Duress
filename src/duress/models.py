@@ -12,7 +12,7 @@ import json
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 AttemptOutcome = Literal["response", "timeout", "connect_error", "cancelled"]
 EffectIntent = Literal["capture_and_fulfil", "order_duplicate", "none"]
@@ -217,6 +217,14 @@ class Violation(StrictModel):
     roles: list[str] = Field(default_factory=list)
     entity_ids: list[str] = Field(default_factory=list)
     independent: bool = False
+
+    @field_validator("entity_ids", mode="before")
+    @classmethod
+    def _null_references(cls, value: Any) -> Any:
+        # Target state can hold NULL references; record them instead of crashing.
+        if isinstance(value, list):
+            return ["<null>" if item is None else item for item in value]
+        return value
 
 
 class FailureSignature(StrictModel):

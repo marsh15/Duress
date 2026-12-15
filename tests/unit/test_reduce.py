@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -1020,3 +1021,17 @@ def test_unrelated_delivery_cannot_replace_concurrency_on_the_affected_role():
         signature=SIGNATURE, expectation=make_expectation(),
     )
     assert "concurrent_group_broken:step0" in reasons
+
+
+def test_mixed_release_dna_passes_replay_preflight(real_document):
+    # build_document records "mixed" when characterization released both ways;
+    # replay must accept the artifacts Duress itself writes.
+    profile, scenario, original = real_document
+    reproducer = copy.deepcopy(original.reproducer)
+    reproducer["release_condition"] = "mixed"
+    digest = canonical_sha256(reproducer)
+    document = original.model_copy(
+        update={"dna_id": digest[:16], "reproducer_sha256": digest, "reproducer": reproducer}
+    )
+    outcome = preflight_payload(document.model_dump(mode="json"), profile=profile)
+    assert outcome.rejected is None, outcome.rejected
