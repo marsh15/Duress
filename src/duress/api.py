@@ -206,7 +206,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         provided = x_duress_token
         if authorization and authorization.lower().startswith("bearer "):
             provided = authorization[7:].strip()
-        if not provided or not hmac.compare_digest(provided, settings.token):
+        # Compare bytes: str comparison raises TypeError on non-ASCII header values.
+        if not provided or not hmac.compare_digest(provided.encode(), settings.token.encode()):
             raise HTTPException(status_code=401, detail="token_required")
 
     def begin_operation(request: Request) -> None:

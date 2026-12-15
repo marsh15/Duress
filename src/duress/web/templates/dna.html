@@ -21,7 +21,7 @@
 <section class="dna-signature-band" aria-labelledby="signature-title">
   <div class="signature-mark" aria-hidden="true">!</div>
   <div><h2 id="signature-title">{{ view.signature.check|default('Unknown check') }} <span>·</span> {{ view.signature.kind|default('Unknown kind') }}</h2><p>{% if view.signature.roles %}Affected roles: {{ view.signature.roles|join(', ') }}{% else %}No roles recorded{% endif %}</p></div>
-  <div class="signature-rate"><strong>{{ view.characterization.p0|default('—') }}</strong><span>characterization p₀</span><small>{{ view.characterization.fail|default(0) }} / {{ view.characterization.valid|default(0) }} valid failures</small></div>
+  <div class="signature-rate"><strong>{{ view.characterization.p0|default('—') }}</strong><span>characterization p₀</span><small>{% if view.characterization.signature_fail is defined %}{{ view.characterization.signature_fail }} / {{ view.characterization.valid|default(0) }} valid trials failed with this signature{% else %}{{ view.characterization.fail|default(0) }} / {{ view.characterization.valid|default(0) }} valid failures{% endif %}</small></div>
 </section>
 
 <section class="content-section schedule-section" aria-labelledby="schedule-title">

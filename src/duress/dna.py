@@ -151,6 +151,7 @@ class Characterisation:
     p0: float
     release_conditions: dict[str, int]
     representative_trial: int
+    signature_fail: int = 0
 
     @property
     def release_condition(self) -> str:
@@ -192,8 +193,8 @@ async def characterise(
 ) -> Characterisation:
     """Run the frozen ``characterize`` policy and require a real FAIL.
 
-    A DNA is never written from a single hand-picked trial: p0 is the failure
-    rate of the trials that actually ran.
+    A DNA is never written from a single hand-picked trial: p0 is the rate at
+    which the trials that actually ran failed with the recorded signature.
     """
     result = await run_scenario(
         OperationConfig(
@@ -217,14 +218,18 @@ async def characterise(
     valid = result.result.valid
     if valid <= 0:
         raise DnaError("characterization_no_valid_trials", scenario_result=result)
+    signature_fail = result.result.signature_counts.get(result.result.signature.key, 0)
     return Characterisation(
         scenario_result=result,
         signature=result.result.signature,
         valid=valid,
         fail=result.result.fail,
-        p0=round(result.result.fail / valid, 4),
+        # p0 is the reproduction rate of the recorded signature; failures with a
+        # different signature do not reproduce this DNA (verify compares to it).
+        p0=round(signature_fail / valid, 4),
         release_conditions=_release_conditions(result),
         representative_trial=_representative_index(result, result.result.signature),
+        signature_fail=signature_fail,
     )
 
 
@@ -322,6 +327,7 @@ def build_document(
             "p0": characterisation.p0,
             "valid": characterisation.valid,
             "fail": characterisation.fail,
+            "signature_fail": characterisation.signature_fail,
             "release_conditions": characterisation.release_conditions,
             "trial_policy": "characterize",
         },

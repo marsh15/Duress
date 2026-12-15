@@ -171,7 +171,7 @@ def dna_build_command(
     typer.echo(f"dna_id    {document.dna_id}")
     typer.echo(f"signature {signature.check} {signature.kind} {', '.join(signature.roles)}")
     typer.echo(
-        f"p0        {characterisation.p0} ({characterisation.fail}/{characterisation.valid} valid)"
+        f"p0        {characterisation.p0} ({characterisation.signature_fail}/{characterisation.valid} valid)"
     )
     typer.echo(f"release   {document.reproducer['release_condition']}")
     typer.echo(f"control   {document.reproducer['control_level']}")

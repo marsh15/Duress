@@ -134,7 +134,7 @@ def install_backend_routes(
         provided = x_duress_token
         if authorization and authorization.lower().startswith("bearer "):
             provided = authorization[7:].strip()
-        return bool(provided) and hmac.compare_digest(provided, settings.token)
+        return bool(provided) and hmac.compare_digest(provided.encode(), settings.token.encode())
 
     previous_lifespan = app.router.lifespan_context
 
