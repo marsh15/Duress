@@ -584,3 +584,13 @@ A security review of the HTTP surface found two gaps in `api.py` and `api_backen
 - Responses carried no browser security headers. Every response, including 404 and 413, now sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a Content-Security-Policy of `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`. The policy does not restrict scripts or styles, because the reports and htmx use inline code. `same-origin` is used instead of `no-referrer` because `no-referrer` makes browsers send `Origin: null` on same-origin POSTs, which the external workbench's origin check would reject.
 
 No verdict, scheduling or evidence rule changed.
+
+### D-RELEASE-10 — Local instances refuse non-loopback Host headers (December 2026)
+
+A local instance relied on the browser's same-origin policy to keep other web pages away from its unauthenticated routes. DNS rebinding defeats that: a page on an attacker's domain re-resolves that domain to `127.0.0.1`, becomes same-origin with the API, and can then read DNA and investigation records and start cached runs. A token does not help, because read routes and cached investigations are anonymous by design. The external workbench already checked `Host`; the rest of the app did not.
+
+`LocalHostOnly` in `api.py` now wraps the whole app when `DURESS_HOSTED` is off. A request whose `Host` is not `localhost` or a loopback IP gets `400 host_not_allowed`, and a websocket is closed with code 1008. Rebinding cannot forge `Host`, because the browser sets it from the attacker's hostname. Operators who serve a local instance on a LAN name or address list those hostnames in `DURESS_ALLOWED_HOSTS` (comma-separated, no ports). Hosted instances are public by design and are not restricted.
+
+The Host parsing helpers moved from `external/web.py` to `hosts.py` so both checks use the same parser; the workbench's behaviour is unchanged. `api.py` and `external/web.py` were re-pinned and `hosts.py` was added to `core-freeze.json`. None of these are verdict files. The test suite's `TestClient` now defaults to `http://localhost` (`tests/conftest.py`), because Starlette's default `testserver` host is refused. Regression tests are in `tests/unit/test_security_hardening.py`.
+
+No verdict, scheduling or evidence rule changed.

@@ -23,6 +23,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
 from . import limits as limits_module
+from .hosts import host_allowed
 from .services import Workspace, dna_index, load_dna_document, replay, replay_payload, verify_fix
 from .records import (
     ensure_showcase,
@@ -82,6 +83,34 @@ class LimitRequestBody:
         await self.app(scope, receive_body, send)
 
 
+class LocalHostOnly:
+    """Refuse requests whose Host header is not loopback or operator-listed.
+
+    A local instance trusts the browser's same-origin policy to keep other web
+    pages away from its unauthenticated routes. DNS rebinding defeats that: a
+    page on an attacker's domain re-resolves the domain to 127.0.0.1 and can
+    then read and drive this API. Its requests still carry the attacker's
+    hostname in Host, so checking Host closes the hole.
+    """
+
+    def __init__(self, app: ASGIApp, extra_hosts: frozenset[str] = frozenset()) -> None:
+        self.app = app
+        self.extra_hosts = extra_hosts
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in {"http", "websocket"}:
+            await self.app(scope, receive, send)
+            return
+        if host_allowed(Headers(scope=scope).get("host", ""), self.extra_hosts):
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        response = JSONResponse({"detail": "host_not_allowed"}, status_code=400)
+        await response(scope, receive, send)
+
+
 SECURITY_HEADERS: tuple[tuple[bytes, bytes], ...] = (
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),
@@ -124,6 +153,8 @@ class Settings:
     token: str | None = None
     hosted: bool = False
     root: Path | None = None
+    # Hostnames (no port) a local instance accepts in Host besides loopback.
+    allowed_hosts: frozenset[str] = frozenset()
     per_ip_per_hour: int = limits_module.HOSTED_PER_IP_PER_HOUR
     per_day: int = limits_module.HOSTED_PER_DAY
     clock: Callable[[], float] = time.monotonic
@@ -134,6 +165,11 @@ class Settings:
             token=os.environ.get("DURESS_DEMO_TOKEN") or None,
             hosted=os.environ.get("DURESS_HOSTED", "").lower() in {"1", "true", "yes"},
             root=Path(os.environ["DURESS_ROOT"]) if os.environ.get("DURESS_ROOT") else None,
+            allowed_hosts=frozenset(
+                name.strip().rstrip(".").lower()
+                for name in os.environ.get("DURESS_ALLOWED_HOSTS", "").split(",")
+                if name.strip()
+            ),
         )
 
 
@@ -218,6 +254,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Put your integrations under pressure. Keep the proof.",
     )
     app.add_middleware(LimitRequestBody)
+    if not settings.hosted:
+        # A hosted instance is public by design; a local one must not be
+        # reachable through a rebound DNS name (see LocalHostOnly).
+        app.add_middleware(LocalHostOnly, extra_hosts=settings.allowed_hosts)
     # Added last so it is outermost and also covers 413 responses.
     app.add_middleware(SecurityHeaders)
     rate = RateLimiter(settings.per_ip_per_hour, settings.per_day, settings.clock)
