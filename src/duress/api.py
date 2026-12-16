@@ -82,6 +82,40 @@ class LimitRequestBody:
         await self.app(scope, receive_body, send)
 
 
+SECURITY_HEADERS: tuple[tuple[bytes, bytes], ...] = (
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"DENY"),
+    # "same-origin" (not "no-referrer") keeps the Origin header on same-origin
+    # POSTs, which the external workbench's origin check relies on.
+    (b"referrer-policy", b"same-origin"),
+    (
+        b"content-security-policy",
+        b"frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    ),
+)
+
+
+class SecurityHeaders:
+    """Add baseline browser security headers to every HTTP response."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message) -> None:
+            if message["type"] == "http.response.start":
+                present = {name.lower() for name, _ in message.get("headers", [])}
+                extra = [item for item in SECURITY_HEADERS if item[0] not in present]
+                message = {**message, "headers": [*message.get("headers", []), *extra]}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 # --------------------------------------------------------------------------- #
 # Settings and limits
 # --------------------------------------------------------------------------- #
@@ -184,6 +218,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Put your integrations under pressure. Keep the proof.",
     )
     app.add_middleware(LimitRequestBody)
+    # Added last so it is outermost and also covers 413 responses.
+    app.add_middleware(SecurityHeaders)
     rate = RateLimiter(settings.per_ip_per_hour, settings.per_day, settings.clock)
     gate = OperationGate()
     # Tests and operators can inspect admission state; they still cannot bypass
@@ -202,6 +238,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         x_duress_token: str | None = Header(default=None),
     ) -> None:
         if settings.token is None:
+            # Fail closed: a hosted instance without a configured token must not
+            # run protected operations for anonymous callers.
+            if settings.hosted:
+                raise HTTPException(status_code=503, detail="token_not_configured")
             return
         provided = x_duress_token
         if authorization and authorization.lower().startswith("bearer "):
@@ -226,7 +266,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "status": "ok",
             "version": __version__,
             "hosted": settings.hosted,
-            "token_required": settings.token is not None,
+            "token_required": settings.token is not None or settings.hosted,
             "busy": gate.busy,
         }
 

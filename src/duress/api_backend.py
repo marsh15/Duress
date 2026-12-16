@@ -130,7 +130,8 @@ def install_backend_routes(
 
     def has_token(authorization: str | None, x_duress_token: str | None) -> bool:
         if settings.token is None:
-            return True
+            # Fail closed on a hosted instance whose token was never configured.
+            return not settings.hosted
         provided = x_duress_token
         if authorization and authorization.lower().startswith("bearer "):
             provided = authorization[7:].strip()
