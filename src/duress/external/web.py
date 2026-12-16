@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import os
 import re
 import uuid
@@ -15,6 +14,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException,
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..hosts import host_is_loopback, loopback_address as _loopback_address
+from ..hosts import parse_authority as _authority
 from ..web import _render
 from .artifacts import replay, reduce, verify
 from .manifest import LoadedProject, load_project
@@ -46,43 +47,9 @@ class VerifyRequest(_StrictBody):
     candidate_project_id: str = Field(pattern=_PROJECT_ID.pattern)
 
 
-def _loopback_address(value: str | None) -> bool:
-    if not value:
-        return False
-    try:
-        address = ipaddress.ip_address(value.split("%", 1)[0])
-    except ValueError:
-        return False
-    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
-        address = address.ipv4_mapped
-    return address.is_loopback
-
-
-def _authority(value: str) -> tuple[str, int | None] | None:
-    if not value or any(char in value for char in "\\\r\n\t ,"):
-        return None
-    try:
-        parsed = urlsplit("//" + value)
-        host = parsed.hostname
-        port = parsed.port
-    except ValueError:
-        return None
-    if not host or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
-        return None
-    return host.rstrip(".").lower(), port
-
-
-def _host_is_loopback(request: Request) -> bool:
-    authority = _authority(request.headers.get("host", ""))
-    if authority is None:
-        return False
-    hostname, _ = authority
-    return hostname == "localhost" or _loopback_address(hostname)
-
-
 def _require_local_request(request: Request, *, mutation: bool = False) -> None:
     client = request.client.host if request.client else None
-    if not _loopback_address(client) or not _host_is_loopback(request):
+    if not _loopback_address(client) or not host_is_loopback(request.headers.get("host", "")):
         raise HTTPException(status_code=403, detail="local_only")
     if mutation:
         origin = request.headers.get("origin")

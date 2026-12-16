@@ -89,7 +89,7 @@ async def test_request_body_limit_counts_streamed_chunks(monkeypatch):
         for chunk in chunks:
             yield chunk
 
-    async with AsyncClient(transport=ASGITransport(app), base_url="http://testserver") as http:
+    async with AsyncClient(transport=ASGITransport(app), base_url="http://localhost") as http:
         path = "/api/dna/unknown/replay"
         headers = {"content-type": "application/json"}
         small = await http.post(path, content=stream([b"{", b"}"]), headers=headers)

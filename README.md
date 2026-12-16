@@ -112,6 +112,7 @@ The container listens on `$PORT` (default `8000`). Managed targets stay on loopb
 | `DURESS_ROOT` | Override bundled profile and resource discovery. |
 | `DURESS_HOME` | Override the runtime storage root. Bundled runs default to `.duress/` in the checkout or, for an installed wheel, the working directory. External project records default to `~/.local/share/duress/projects/`. |
 | `DURESS_HOSTED` | Enable hosted metadata and disable external-project execution. |
+| `DURESS_ALLOWED_HOSTS` | Comma-separated hostnames a local (non-hosted) instance accepts in `Host` besides `localhost` and loopback IPs. Other hosts get `400` to block DNS rebinding. |
 | `FORWARDED_ALLOW_IPS` | Opt in to forwarded client addresses from explicitly trusted reverse proxies. |
 | `DURESS_DEMO_TOKEN` | Require `X-Duress-Token` or bearer authorization on protected API writes. Cached investigations retain anonymous admission. |
 | `DURESS_LLM_BASE_URL`, `DURESS_LLM_MODEL`, `DURESS_LLM_API_KEY` | Configure the optional OpenAI-compatible live provider. |
