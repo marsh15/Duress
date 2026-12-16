@@ -575,3 +575,12 @@ A code audit found defects in files pinned by `core-freeze.json`. Each fix has a
 - `external/web.py`: hosted mode now refuses external execution before checking that the request is local, so a hosted client sees `external_execution_disabled`. Doctor runs its blocking probes in a thread that cannot be cancelled, so after a timeout or a cancellation the execution gate stays held until that thread exits.
 - `external/services.py`: scenario and trial-cap validation now happens before the investigation record is saved, so a rejected request no longer leaves a `running` record.
 - `web/__init__.py`: the Jinja environment is cached, so templates are no longer recompiled on every request.
+
+### D-RELEASE-9 — Hosted token fails closed; baseline security headers (December 2026)
+
+A security review of the HTTP surface found two gaps in `api.py` and `api_backend.py`, both hash-pinned. Each has a regression test in `tests/unit/test_security_hardening.py`, and both hashes were re-pinned.
+
+- With `DURESS_HOSTED=true` and no `DURESS_DEMO_TOKEN`, the token check returned early, so replay, verify-fix, DNA payload replay, reduce, differential and live or exhaustive investigations were open to anonymous callers. `render.yaml` generates a token, so the published deployment was not affected, but a misconfigured instance failed open. A hosted instance without a token now refuses protected routes with `503 token_not_configured`, and live and exhaustive investigations with `401 token_required`. Anonymous cached investigations are unchanged, and `/api/health` reports `token_required: true`. Local instances without a token keep open access.
+- Responses carried no browser security headers. Every response, including 404 and 413, now sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a Content-Security-Policy of `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`. The policy does not restrict scripts or styles, because the reports and htmx use inline code. `same-origin` is used instead of `no-referrer` because `no-referrer` makes browsers send `Origin: null` on same-origin POSTs, which the external workbench's origin check would reject.
+
+No verdict, scheduling or evidence rule changed.
