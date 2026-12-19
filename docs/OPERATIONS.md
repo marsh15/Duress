@@ -34,6 +34,8 @@ This is one workspace. Reads are public if you expose the server; the token prot
 
 The API keys its quotas on the client address resolved by the ASGI server. Duress ignores forwarded addresses by default. Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to a comma-separated list of trusted proxy IP addresses or networks after confirming that the proxy supplies the forwarding headers correctly. Keep the allowlist specific to the deployment. Until a proxy is trusted, its connections share the quota assigned to that peer. Expired client entries are removed during admission. Use one application worker for the public demo so all writes share the same gate.
 
+The Render Free demo deliberately leaves `FORWARDED_ALLOW_IPS` unset. [Render forwards client addresses](https://render.com/articles/how-render-handles-ddos-attacks) through its proxy chain. We have no verified allowlist for this service, so visitors reaching the same proxy peer share its limits. A 429 means the operation was refused. Wait for quota to expire or use the local workbench. Changing a forwarded header does not grant a new quota.
+
 ## Investigation and analysis actions
 
 Open `/investigations` to choose a registered target and mode. Cached mode can be admitted anonymously; configured tokens protect exhaustive/live mode and other writes. Missing provider configuration disables live selection in the page. Cached responses may be authored fixtures and are labelled. Exhaustive mode executes the registered scenario set. API admission returns 202 and a status URL; it is not a business verdict.

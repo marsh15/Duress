@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -27,7 +28,20 @@ def test_dna_is_built_from_real_failing_trials(dna_artifact):
     assert characterisation.fail == 10
     assert characterisation.p0 == 1.0
     assert document.reproducer["failure_signature"]["check"] == "INV-1@1"
-    assert document.reproducer["release_condition"] == "parties"
+    # The rendezvous can expire on a loaded host. Verify the artifact
+    # against every actual release, including a mix of parties and timeouts.
+    result = characterisation.scenario_result
+    releases = Counter()
+    for observation, verdict in zip(result.observations, result.verdicts, strict=True):
+        release = observation.stub.released_by or "none"
+        if verdict.is_valid_for_quota:
+            assert release in {"parties", "timeout"}
+        releases[release] += 1
+    assert releases["parties"] > 0
+    # Characterization records all attempts, including an invalid retry.
+    assert document.characterization["release_conditions"] == dict(releases)
+    expected = "mixed" if len(releases) > 1 else "parties"
+    assert document.reproducer["release_condition"] == expected
     assert document.reproducer["control_level"] == "environment_controlled"
     assert len(document.reproducer["invariant_pack"]["members"]) == 6
     assert document.observations["violation_rows"]

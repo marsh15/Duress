@@ -153,6 +153,22 @@ def test_form_errors_tamper_rejection_and_token_stays_in_memory(page, tmp_path):
     assert page.evaluate('JSON.stringify(localStorage)') == '{}'
 
 
+def test_investigation_quota_message_and_retry(page):
+    from playwright.sync_api import expect
+
+    page.goto('/investigations')
+    page.route('**/api/investigations', lambda route: route.fulfill(
+        status=429, json={'detail': 'rate_limited'},
+    ))
+    page.locator('#investigation-target').select_option('razorpay-vulnerable')
+    start = page.get_by_role('button', name='Start investigation', exact=True)
+    start.click()
+    expect(page.locator('#investigation-create-message')).to_contain_text(
+        'The operation limit has been reached. Wait before starting another investigation.'
+    )
+    expect(start).to_be_enabled()
+
+
 def test_new_investigation_replay_verify_reduce_and_differential(page, server):
     """One real user journey, reconciled against the persisted service records."""
     from playwright.sync_api import expect
