@@ -46,6 +46,8 @@ def test_explicit_empty_differential_lists_are_invalid():
 def test_reduction_cannot_disable_the_required_characterization():
     with TestClient(create_app(Settings(root=ROOT))) as http:
         assert http.post("/api/dna/abc123/reduce", json={"black_box": False}).status_code == 422
+
+
 def test_rate_limit_uses_server_peer_and_evicts_idle_keys(tmp_path, monkeypatch):
     monkeypatch.setenv("DURESS_HOME", str(tmp_path))
     app = create_app(Settings(root=ROOT, per_ip_per_hour=1))
@@ -53,6 +55,10 @@ def test_rate_limit_uses_server_peer_and_evicts_idle_keys(tmp_path, monkeypatch)
         response = http.post("/api/dna/absent/replay", json={},
                              headers={"X-Forwarded-For": "192.0.2.20"})
         assert response.status_code == 404
+        second = http.post("/api/dna/absent/replay", json={},
+                           headers={"X-Forwarded-For": "192.0.2.21"})
+        assert second.status_code == 429
+        assert second.json()["detail"] == "rate_limited"
     assert set(app.state.rate.hour) == {"192.0.2.10"}
 
     now = 0.0

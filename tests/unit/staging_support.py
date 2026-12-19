@@ -107,7 +107,11 @@ class FakeStaging:
         if tls is not None:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             context.load_cert_chain(*tls)
-            self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
+            # Handshake on first I/O in the request worker. The accept loop
+            # must remain available for other clients and shutdown().
+            self.server.socket = context.wrap_socket(
+                self.server.socket, server_side=True, do_handshake_on_connect=False
+            )
         self.scheme = "https" if tls is not None else "http"
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -127,10 +131,14 @@ class FakeStaging:
     def __exit__(self, *exc):
         self.server.shutdown()
         self.server.server_close()
+        self.thread.join(timeout=2)
+        assert not self.thread.is_alive(), "test server did not stop"
 
 
 def _staging_handler(app: FakeStaging):
     class Handler(BaseHTTPRequestHandler):
+        timeout = 5
+
         def log_message(self, *args):
             pass
 
@@ -199,6 +207,8 @@ class ForwardProxy:
     def __exit__(self, *exc):
         self.server.shutdown()
         self.server.server_close()
+        self.thread.join(timeout=2)
+        assert not self.thread.is_alive(), "test server did not stop"
 
     def _handler(self):
         proxy = self
@@ -261,6 +271,8 @@ class ConnectProxy:
     def __exit__(self, *exc):
         self.server.shutdown()
         self.server.server_close()
+        self.thread.join(timeout=2)
+        assert not self.thread.is_alive(), "test server did not stop"
 
     def _handler(self):
         proxy = self
