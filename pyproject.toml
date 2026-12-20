@@ -74,6 +74,7 @@ asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["targets/razorpay_ref/tests", "tests"]
 addopts = "-ra"
+faulthandler_timeout = 180
 markers = [
     "slow: measured experiments and long matrices; not part of the fast gate",
     "browser: Playwright UI checks, enabled with DURESS_BROWSER_TESTS=1",

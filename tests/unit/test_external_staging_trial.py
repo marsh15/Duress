@@ -3,6 +3,9 @@ is positively established. An HTTP 2xx never does. Observation is patched becaus
 staging requires PostgreSQL, which these unit tests do not start."""
 from __future__ import annotations
 
+import socket
+import ssl
+
 import pytest
 
 from duress.external import observers
@@ -161,3 +164,19 @@ async def test_https_probe_and_delivery_through_a_connect_proxy(tmp_path, observ
     assert record["verdict"]["status"] == "PASS", record["verdict"]
     assert app.posts == ["/webhooks"]
     assert set(proxy.tunnels) == {f"127.0.0.1:{app.port}"}
+
+
+def test_idle_tls_client_does_not_block_staging_server(tmp_path):
+    material = make_self_signed(tmp_path / "certs")
+    if material is None:
+        pytest.skip("openssl CLI is not available to create a localhost certificate")
+    cert, key = material
+    context = ssl.create_default_context(cafile=str(cert))
+    with FakeStaging(tls=(str(cert), str(key))) as app:
+        address = ("127.0.0.1", app.port)
+        # Leave the first connection idle before its TLS handshake.
+        with socket.create_connection(address, timeout=2):
+            with socket.create_connection(address, timeout=2) as client:
+                with context.wrap_socket(client, server_hostname=address[0]) as secure:
+                    assert secure.version()
+    assert not app.thread.is_alive()

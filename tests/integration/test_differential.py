@@ -1,6 +1,7 @@
 """M4 differential service and a real negative verify-fix control."""
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,10 @@ def workspace(tmp_path, registry):
 @pytest.mark.asyncio
 async def test_real_differential_matrix_persists_all_nine_cells(tmp_path, registry):
     store = workspace(tmp_path, registry)
-    record = await services.differential(store)
+    # 45 valid trials plus retries. Allow slow starts but cancel a stuck
+    # matrix through normal async cleanup before the CI job deadline.
+    async with asyncio.timeout(600):
+        record = await services.differential(store)
     assert record["status"] == "completed"
     assert record["targets"] == list(DEFAULT_TARGETS)
     assert set(record["scenarios"]) == {spec.scenario_id for spec in DEFAULT_SPECS}
