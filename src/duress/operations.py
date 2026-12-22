@@ -19,7 +19,7 @@ from .models import (
 from .oracle import evaluate_trial
 from .profiles import TargetProfile, load_seed
 from .provider_stub import StubServer
-from .store import copy_evidence, duress_home, sweep
+from .store import copy_evidence, duress_home, run_in_thread, sweep
 from .target import TrialConfig, run_trial
 
 
@@ -95,20 +95,21 @@ async def run_scenario(config: OperationConfig, *, wall_deadline: float | None =
         # An unconfirmed kill means the group may still be writing. The plan
         # aborts the operation until a sweep has reaped it.
         aborted = observation.settlement == "unconfirmed"
-        if aborted:
-            sweep(home)
-
-        workdir = Path(observation.workdir) if observation.workdir else None
-        if workdir is not None:
-            if verdict.status == "PASS":
-                if config.cleanup_passed:
+        try:
+            if aborted:
+                await run_in_thread(sweep, home)
+        finally:  # a cancelled sweep still retains or discards this trial's evidence
+            workdir = Path(observation.workdir) if observation.workdir else None
+            if workdir is not None:
+                if verdict.status == "PASS":
+                    if config.cleanup_passed:
+                        shutil.rmtree(workdir, ignore_errors=True)
+                elif config.keep_evidence:
+                    try:
+                        copy_evidence(workdir, home, observation.trial_id)
+                    except OSError:
+                        pass
                     shutil.rmtree(workdir, ignore_errors=True)
-            elif config.keep_evidence:
-                try:
-                    copy_evidence(workdir, home, observation.trial_id)
-                except OSError:
-                    pass
-                shutil.rmtree(workdir, ignore_errors=True)
 
         if config.stop_on_signature and verdict.status == "FAIL":
             if verdict.signature and verdict.signature.key == config.stop_on_signature:

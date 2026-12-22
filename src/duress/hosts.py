@@ -1,10 +1,16 @@
-"""Host-header parsing shared by the API's DNS-rebinding guard and the external workbench."""
+"""Hosted-mode and Host-header checks shared by the API and the external workbench."""
 
 from __future__ import annotations
 
 import ipaddress
+import os
 from collections.abc import Collection
 from urllib.parse import urlsplit
+
+
+def hosted_mode() -> bool:
+    """The one reading of DURESS_HOSTED, shared by the API and the external workbench."""
+    return os.environ.get("DURESS_HOSTED", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def loopback_address(value: str | None) -> bool:

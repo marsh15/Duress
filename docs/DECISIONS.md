@@ -594,3 +594,28 @@ A local instance relied on the browser's same-origin policy to keep other web pa
 The Host parsing helpers moved from `external/web.py` to `hosts.py` so both checks use the same parser; the workbench's behaviour is unchanged. `api.py` and `external/web.py` were re-pinned and `hosts.py` was added to `core-freeze.json`. None of these are verdict files. The test suite's `TestClient` now defaults to `http://localhost` (`tests/conftest.py`), because Starlette's default `testserver` host is refused. Regression tests are in `tests/unit/test_security_hardening.py`.
 
 No verdict, scheduling or evidence rule changed.
+
+### D-RELEASE-11 — Stability audit of execution, shutdown and shared state (December 2026)
+
+An audit reproduced the defects below before changing any code. `tests/unit/test_stability_regressions.py` covers the fixes below unless noted. An independent review of the first version found further cancellation, redaction and logging gaps; the fixes and their tests are included.
+
+Trust-core files (`preflight.py`, `replay.py`, `runner.py`, `target.py`), re-pinned in `core-freeze.json`:
+
+- Loopback requests to bundled targets and to the provider stub honoured `HTTP_PROXY`. With a proxy set and no `NO_PROXY`, the stub never became ready and the command crashed. These clients now ignore the environment, as the external path already did.
+- A cancelled trial left its work directory in `<home>/tmp` and, when settlement was interrupted too, its pidfile. The supervisor now waits for settlement to finish even if it is cancelled again, removes both once every process group of the trial is gone, and closes the target log on every path.
+- Preflight ran `init-db` with a blocking call on the event loop. It now runs in a thread. Cancelling the operation waits for that thread, so the next operation is not admitted while the work continues.
+- `runner.resolved_policy`, `runner.json_body` and the `public_key` argument of `replay_document` had no callers and were removed.
+
+Other files:
+
+- `verify.py`: a `NOT_VERIFIED` or `INCONCLUSIVE` result still carried the sentence saying the failure "was not observed" in the candidate. Only `VERIFIED` results carry the statement now. The outcomes themselves were correct and are unchanged.
+- `provider_stub.py`: starting the stub inside `duress serve` reconfigured uvicorn's process-wide loggers, so the server stopped logging requests after its first operation. The stub's own request lines stay out of the server's log.
+- `cli.py`: `duress serve` waited without limit for a running replay or verify-fix, longer than the ten seconds `docker stop` allows before it kills the process. It now cancels them after three seconds and settles the target. An unhandled crash exited with Python's default code 1, which means FAIL; it now exits 3. `dna build` with invalid parameters exits 3 instead of 2.
+- `services.py`: an interrupted differential stayed `running` until the next server start; it is now recorded as `failed`. The pidfile sweep runs in a thread, with the same rule.
+- `store.py`: on macOS, process identity depended on the `TZ` and locale of the reader, so a live owner could look like a dead one. `ps` now runs with a fixed locale and UTC. A record written by an earlier version on macOS no longer matches its process, so stop running instances before upgrading. Failure DNA files are flushed to disk before they replace the old file; no test simulates a power loss.
+- `external/storage.py`: credential detection matched the `auth` in `author_id` and `authorized_at` and refused contracts with such columns. Words where `auth` starts `author…` are now exempt, apart from `authorization` and `authorisation`. Every other match is unchanged.
+- `web/__init__.py`: page handlers run in the threadpool instead of on the event loop that times trials.
+
+State with more than one definition now has one: hosted mode (`hosts.hosted_mode`), token acceptance (`Settings.accepts_token`), record ids and active lifecycle states (`records.RECORD_ID`, `records.ACTIVE_STATUSES`), and the DNA index row (`store.dna_summary`). `DURESS_HOSTED` also accepts `on`.
+
+No verdict, scheduling or evidence rule changed. External DNA records the package's source hash, so external artifacts created before this change must be recreated, as after any source change.

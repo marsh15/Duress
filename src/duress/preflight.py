@@ -27,6 +27,7 @@ from .models import (
 )
 from .profiles import TargetProfile, load_seed
 from .schedule import validate_schedule
+from .store import run_in_thread
 from .target import _base_env, probe_schema
 
 SUPPORTED_SCHEMA = 1
@@ -237,7 +238,7 @@ def _check_schedule(document: DnaDocument, limits: limits_module.Limits) -> tupl
     return None, schedule
 
 
-async def _check_target_contract(
+def _check_target_contract(
     document: DnaDocument, profile: TargetProfile
 ) -> PreflightOutcome | None:
     contract = document.reproducer.get("target_contract") or {}
@@ -389,7 +390,8 @@ async def preflight_async(
     if outcome.rejected:
         return outcome
     assert outcome.document is not None
-    rejected = await _check_target_contract(outcome.document, profile)
+    # init-db can take seconds; keep the server's event loop responsive meanwhile.
+    rejected = await run_in_thread(_check_target_contract, outcome.document, profile)
     if rejected:
         return rejected
     return outcome

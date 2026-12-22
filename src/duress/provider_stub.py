@@ -9,6 +9,7 @@ how a leaked target is detected instead of silently contaminating a result.
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 import time
 from dataclasses import dataclass, field
@@ -17,6 +18,13 @@ from typing import Any
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+
+STUB_THREAD = "duress-stub"
+
+
+def _quiet_stub(record: logging.LogRecord) -> bool:
+    """Drop the stub's routine start/stop and request lines; keep its warnings and errors."""
+    return record.threadName != STUB_THREAD or record.levelno >= logging.WARNING
 
 
 def free_port() -> int:
@@ -35,7 +43,8 @@ def wait_for_http(url: str, timeout_s: float = 10.0, interval_s: float = 0.02) -
     last_error: Exception | None = None
     while time.monotonic() < deadline:
         try:
-            response = httpx.get(url, timeout=0.5)
+            # Loopback only: an ambient HTTP_PROXY must not see this request.
+            response = httpx.get(url, timeout=0.5, trust_env=False)
             if response.status_code == 200:
                 return response.json()
         except httpx.HTTPError as exc:
@@ -255,11 +264,15 @@ class StubServer:
             create_app(self.registry),
             host="127.0.0.1",
             port=self.port,
-            log_level="warning",
-            access_log=False,
+            # Uvicorn configures process-wide loggers here. The stub runs inside
+            # ``duress serve``, so leave the server's own logging untouched.
+            log_config=None,
+            log_level=None,
         )
+        for name in ("uvicorn.error", "uvicorn.access"):
+            logging.getLogger(name).addFilter(_quiet_stub)
         self._server = uvicorn.Server(config)
-        self._thread = threading.Thread(target=self._server.run, name="duress-stub", daemon=True)
+        self._thread = threading.Thread(target=self._server.run, name=STUB_THREAD, daemon=True)
         self._thread.start()
         wait_for_http(f"{self.base_url}/healthz", timeout_s=10)
         return self

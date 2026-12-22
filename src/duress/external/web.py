@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import re
 import uuid
 from pathlib import Path
@@ -14,7 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException,
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..hosts import host_is_loopback, loopback_address as _loopback_address
+from ..hosts import host_is_loopback, hosted_mode, loopback_address as _loopback_address
 from ..hosts import parse_authority as _authority
 from ..web import _render
 from .artifacts import replay, reduce, verify
@@ -73,8 +72,7 @@ def _require_local_request(request: Request, *, mutation: bool = False) -> None:
 
 
 def _execution_allowed(settings: Any) -> None:
-    hosted_env = os.environ.get("DURESS_HOSTED", "").lower() in {"1", "true", "yes"}
-    if bool(getattr(settings, "hosted", False)) or hosted_env:
+    if bool(getattr(settings, "hosted", False)) or hosted_mode():
         raise HTTPException(status_code=403, detail="external_execution_disabled")
 
 

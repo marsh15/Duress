@@ -39,7 +39,7 @@ _SECRET_WORDS = {
     "accesskey",
     "privatekey",
     "authorization",
-    "auth",
+    "authorisation",
     "credential",
     "credentials",
     "dsn",
@@ -51,6 +51,9 @@ _SECRET_WORDS = {
     "configreference",
     "configpath",
 }
+# "auth" anywhere in a word (oauth2, basicauth, authcode), except the ordinary
+# business terms author, authority and authorized.
+_AUTH_WORD = re.compile(r"auth(?!or)")
 _BEARER_VALUE = re.compile(r"(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]+")
 _PRIVATE_KEY = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
@@ -206,7 +209,7 @@ def _key_is_sensitive(key: str) -> bool:
     expanded = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
     words = [word for word in re.split(r"[^A-Za-z0-9]+", expanded.lower()) if word]
     compact = "".join(words)
-    return bool(set(words) & _SECRET_WORDS) or any(word in compact for word in _SECRET_WORDS)
+    return any(_AUTH_WORD.search(word) for word in words) or any(word in compact for word in _SECRET_WORDS)
 
 
 def _redact_text(value: str) -> str:

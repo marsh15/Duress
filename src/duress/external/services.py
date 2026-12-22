@@ -12,6 +12,7 @@ from typing import Any
 
 
 from ..aggregation import aggregate
+from ..hosts import hosted_mode
 from ..limits import POLICIES, Policy
 from ..models import FailureSignature, TrialVerdict, Violation
 from .contract import Snapshot, evaluate
@@ -20,7 +21,7 @@ from .manifest import LoadedProject, Scenario, load_project
 
 
 def assert_local():
-    if os.environ.get("DURESS_HOSTED", "").lower() in {"1", "true", "yes"}:
+    if hosted_mode():
         raise ValueError("external execution is disabled in the hosted demonstration")
 
 

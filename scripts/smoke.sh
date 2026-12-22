@@ -44,6 +44,9 @@ if parsed.username or parsed.password or parsed.query or parsed.fragment:
 
 token = os.environ.get("DURESS_DEMO_TOKEN")
 operation_headers = {"X-Duress-Token": token} if token else {}
+# Replay and verify-fix run their trials inside the request. Verify-fix has taken over
+# three minutes on a busy machine, so the 45 s page timeout is too short for them.
+OPERATION_TIMEOUT_S = 900.0
 
 
 def fail(message: str) -> None:
@@ -167,6 +170,7 @@ with httpx.Client(base_url=base, timeout=45.0, follow_redirects=False) as client
                 "/api/dna/replay",
                 json={"dna": dna_document, "target_id": target_id},
                 headers=operation_headers,
+                timeout=OPERATION_TIMEOUT_S,
             )
         except httpx.HTTPError as exc:
             fail(f"portable replay request failed ({type(exc).__name__})")
@@ -198,6 +202,7 @@ with httpx.Client(base_url=base, timeout=45.0, follow_redirects=False) as client
                 f"/api/dna/{quote(dna_id, safe='')}/verify-fix",
                 json={},
                 headers=operation_headers,
+                timeout=OPERATION_TIMEOUT_S,
             )
         except httpx.HTTPError as exc:
             fail(f"verify-fix request failed ({type(exc).__name__})")

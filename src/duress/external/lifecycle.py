@@ -256,6 +256,9 @@ class ExternalSupervisor(TrialSupervisor):
     def _stub_stats(self):
         return {}
 
+    def _groups_gone(self) -> bool:
+        return not group_exists(self.pgid or 0) and not group_exists(self.init_pgid or 0)
+
     async def run(self):
         try:
             return await super().run()
@@ -265,7 +268,7 @@ class ExternalSupervisor(TrialSupervisor):
             if self.log_handle:
                 self.log_handle.close()
                 self.log_handle = None
-            if not group_exists(self.pgid or 0) and not group_exists(self.init_pgid or 0):
+            if self._groups_gone():
                 if self.project.manifest.observation.adapter == "postgresql@1":
                     await asyncio.to_thread(self._drop_schema)
                 shutil.rmtree(self.workdir, ignore_errors=True)

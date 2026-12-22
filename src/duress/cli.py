@@ -6,12 +6,14 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import typer
 
+from .dna import DnaError
 from .external.commands import install as _install_external_commands
 from .models import ScenarioResult
 from .replay import replay_exit_code
@@ -158,12 +160,13 @@ def dna_build_command(
                 params=params,
             )
         )
-    except KeyError as exc:
-        typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(3) from exc
-    except Exception as exc:
+    except DnaError as exc:
+        # The trials ran but established no failure that a DNA could record.
         typer.echo(f"error: {type(exc).__name__}: {exc}", err=True)
         raise typer.Exit(2) from exc
+    except (KeyError, ValueError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(3) from exc
     if json_output:
         typer.echo(json.dumps(document.model_dump(mode="json"), indent=2))
         return
@@ -516,6 +519,9 @@ def serve_command(
     uvicorn.run(
         create_app(), host=host, port=port, log_level="info",
         forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", ""),
+        # Replay and verify-fix run inside their request for minutes. Cancel them
+        # on shutdown so cleanup finishes before a container's 10 s stop grace.
+        timeout_graceful_shutdown=3,
     )
 
 
@@ -572,7 +578,13 @@ _install_external_commands(app,dna_app)
 
 
 def main() -> None:
-    app()
+    """Console entry point. An unhandled error exits 3: Python's default of 1 means FAIL."""
+    try:
+        app()
+    except Exception:
+        # Typer installs the hook that prints a readable traceback.
+        sys.excepthook(*sys.exc_info())
+        raise SystemExit(3) from None
 
 
 if __name__ == "__main__":

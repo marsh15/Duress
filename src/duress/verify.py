@@ -261,13 +261,19 @@ async def verify_document(
         n_c=n_c,
         allowance=policy.inconclusive_allowance,
     )
-    text = statement(
-        k=control_stats["same_signature_failures"],
-        v=control_stats["valid"],
-        n_c=n_c,
-        p_a=min(p_hat, 0.99),
-        vulnerable=vulnerable,
-        candidate=candidate,
+    # The statement claims the failure was not observed in n_c candidate trials,
+    # which only a VERIFIED outcome establishes.
+    text = (
+        statement(
+            k=control_stats["same_signature_failures"],
+            v=control_stats["valid"],
+            n_c=n_c,
+            p_a=min(p_hat, 0.99),
+            vulnerable=vulnerable,
+            candidate=candidate,
+        )
+        if stats["outcome"] == "VERIFIED"
+        else ""
     )
     return VerifyRun(
         outcome=VerifyOutcome(

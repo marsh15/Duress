@@ -23,7 +23,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
 from . import limits as limits_module
-from .hosts import host_allowed
+from .hosts import host_allowed, hosted_mode
 from .services import Workspace, dna_index, load_dna_document, replay, replay_payload, verify_fix
 from .records import (
     ensure_showcase,
@@ -163,7 +163,7 @@ class Settings:
     def from_env(cls) -> "Settings":
         return cls(
             token=os.environ.get("DURESS_DEMO_TOKEN") or None,
-            hosted=os.environ.get("DURESS_HOSTED", "").lower() in {"1", "true", "yes"},
+            hosted=hosted_mode(),
             root=Path(os.environ["DURESS_ROOT"]) if os.environ.get("DURESS_ROOT") else None,
             allowed_hosts=frozenset(
                 name.strip().rstrip(".").lower()
@@ -171,6 +171,18 @@ class Settings:
                 if name.strip()
             ),
         )
+
+    def accepts_token(self, authorization: str | None, x_duress_token: str | None) -> bool:
+        """Whether these headers may run a protected operation."""
+        if self.token is None:
+            # Fail closed: a hosted instance without a configured token must not
+            # run protected operations for anonymous callers.
+            return not self.hosted
+        provided = x_duress_token
+        if authorization and authorization.lower().startswith("bearer "):
+            provided = authorization[7:].strip()
+        # Compare bytes: str comparison raises TypeError on non-ASCII header values.
+        return bool(provided) and hmac.compare_digest(provided.encode(), self.token.encode())
 
 
 @dataclass
@@ -277,18 +289,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         authorization: str | None = Header(default=None),
         x_duress_token: str | None = Header(default=None),
     ) -> None:
-        if settings.token is None:
-            # Fail closed: a hosted instance without a configured token must not
-            # run protected operations for anonymous callers.
-            if settings.hosted:
-                raise HTTPException(status_code=503, detail="token_not_configured")
+        if settings.accepts_token(authorization, x_duress_token):
             return
-        provided = x_duress_token
-        if authorization and authorization.lower().startswith("bearer "):
-            provided = authorization[7:].strip()
-        # Compare bytes: str comparison raises TypeError on non-ASCII header values.
-        if not provided or not hmac.compare_digest(provided.encode(), settings.token.encode()):
-            raise HTTPException(status_code=401, detail="token_required")
+        if settings.token is None:
+            raise HTTPException(status_code=503, detail="token_not_configured")
+        raise HTTPException(status_code=401, detail="token_required")
 
     def begin_operation(request: Request) -> None:
         # The server resolves proxy headers only for explicitly trusted peers.

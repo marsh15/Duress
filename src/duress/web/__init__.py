@@ -8,7 +8,6 @@ by the API's workspace.
 from __future__ import annotations
 
 import functools
-import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -17,13 +16,11 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from ..records import HISTORY_PAGE_SIZE, investigation_page as history_page
+from ..records import ACTIVE_STATUSES, HISTORY_PAGE_SIZE, RECORD_ID, investigation_page as history_page
 
 _PACKAGE = Path(__file__).resolve().parent
 _TEMPLATES = _PACKAGE / "templates"
 _STATIC = _PACKAGE / "static"
-_SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
-_ACTIVE = {"queued", "running"}
 
 
 @functools.cache
@@ -56,7 +53,7 @@ def _workspace_paths(workspace: Any) -> tuple[Path, Path]:
 
 
 def _valid_id(value: str) -> bool:
-    return bool(_SAFE_ID.fullmatch(value))
+    return bool(RECORD_ID.fullmatch(value))
 
 
 def _snapshot_path(workspace: Any, trial_id: str) -> Path | None:
@@ -77,17 +74,10 @@ def _evidence_ids(workspace: Any) -> set[str]:
 
 
 def _load_investigation(workspace: Any, investigation_id: str) -> dict[str, Any] | None:
-    _, home = _workspace_paths(workspace)
-    if not _valid_id(investigation_id):
-        return None
-    from ..records import load_investigation_record, read_record
+    from ..records import load_investigation_record
 
-    local_path = home / "investigations" / f"{investigation_id}.json"
     try:
-        if local_path.exists() or local_path.is_symlink():
-            record = read_record(local_path.parent, investigation_id)
-        else:
-            record = load_investigation_record(workspace, investigation_id)
+        record = load_investigation_record(workspace, investigation_id)
     except FileNotFoundError:
         return None
     for key in ("hypotheses", "scenarios", "trials", "findings", "events", "dna_ids"):
@@ -490,6 +480,7 @@ def _target_views(workspace: Any) -> list[dict[str, Any]]:
 
 def _dna_records(workspace: Any) -> list[dict[str, Any]]:
     from ..records import read_record
+    from ..store import dna_summary
 
     root, home = _workspace_paths(workspace)
     items = []
@@ -503,18 +494,7 @@ def _dna_records(workspace: Any) -> list[dict[str, Any]]:
             continue
         if not _dna_shape_valid(document):
             continue
-        reproducer = document.get("reproducer") if isinstance(document.get("reproducer"), dict) else {}
-        items.append(
-            {
-                "dna_id": document.get("dna_id"),
-                "signature": reproducer.get("failure_signature"),
-                "control_level": reproducer.get("control_level"),
-                "p0": (document.get("characterization") or {}).get("p0"),
-                "template_id": (document.get("provenance_scenario") or {}).get("template_id"),
-                "created_at": (document.get("provenance") or {}).get("created_at"),
-                "reduction": document.get("reduction"),
-            }
-        )
+        items.append(dna_summary(document))
     return items
 
 
@@ -567,11 +547,13 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
     execution path.
     """
 
+    # Page handlers are plain functions so FastAPI runs their file reads and
+    # rendering in its threadpool, not on the event loop that times trials.
     router = APIRouter()
     app.mount("/web/static", StaticFiles(directory=str(_STATIC)), name="duress-web-static")
 
     @router.get("/", response_class=HTMLResponse, include_in_schema=False)
-    async def home(request: Request) -> Response:
+    def home(request: Request) -> Response:
         store = workspace()
         recent_findings = []
         summaries, _ = history_page(store, offset=0, limit=8)
@@ -588,22 +570,22 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
                                     recent_findings=recent_findings))
 
     @router.get("/design-system", response_class=HTMLResponse, include_in_schema=False)
-    async def design_system_page(request: Request) -> Response:
+    def design_system_page(request: Request) -> Response:
         return HTMLResponse(_render("design_system.html", request=request))
 
     @router.get("/guide", response_class=HTMLResponse, include_in_schema=False)
-    async def guide_page(request: Request) -> Response:
+    def guide_page(request: Request) -> Response:
         return HTMLResponse(_render("guide.html", request=request,
                                     hosted=getattr(getattr(request.app.state, "settings", None), "hosted", False)))
 
     @router.get("/targets", response_class=HTMLResponse, include_in_schema=False)
-    async def targets_page(request: Request) -> Response:
+    def targets_page(request: Request) -> Response:
         return HTMLResponse(
             _render("targets.html", request=request, targets=_target_views(workspace()))
         )
 
     @router.get("/investigations", response_class=HTMLResponse, include_in_schema=False)
-    async def investigation_history(request: Request, offset: int = Query(0, ge=0)) -> Response:
+    def investigation_history(request: Request, offset: int = Query(0, ge=0)) -> Response:
         from ..llm import LlmConfig
 
         store = workspace()
@@ -621,7 +603,7 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
         )
 
     @router.get("/investigations/{investigation_id}", response_class=HTMLResponse, include_in_schema=False)
-    async def investigation_page(investigation_id: str, request: Request) -> Response:
+    def investigation_page(investigation_id: str, request: Request) -> Response:
         document = _load_investigation(workspace(), investigation_id)
         if document is None:
             return _not_found_page(request, "investigation")
@@ -631,12 +613,12 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
                 request=request,
                 view=_investigation_view(document),
                 evidence_ids=_evidence_ids(workspace()),
-                poll=str(document.get("status", "unknown")).lower() in _ACTIVE,
+                poll=str(document.get("status", "unknown")).lower() in ACTIVE_STATUSES,
             )
         )
 
     @router.get("/investigations/{investigation_id}/progress", response_class=HTMLResponse, include_in_schema=False)
-    async def investigation_progress(investigation_id: str, request: Request) -> Response:
+    def investigation_progress(investigation_id: str, request: Request) -> Response:
         document = _load_investigation(workspace(), investigation_id)
         if document is None:
             return _not_found_page(request, "investigation")
@@ -648,12 +630,12 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
                 view=view,
                 evidence_ids=_evidence_ids(workspace()),
                 poll_url=f"/investigations/{investigation_id}/progress",
-                poll=str(view["status"]).lower() in _ACTIVE,
+                poll=str(view["status"]).lower() in ACTIVE_STATUSES,
             )
         )
 
     @router.get("/reductions/{reduction_id}", response_class=HTMLResponse, include_in_schema=False)
-    async def reduction_page(reduction_id: str, request: Request) -> Response:
+    def reduction_page(reduction_id: str, request: Request) -> Response:
         from ..records import read_record
 
         store = workspace()
@@ -664,11 +646,11 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
         original = _load_dna(store, str(record.get("original_dna_id", "")))
         return HTMLResponse(_render("reduction.html", request=request, record=record,
                                     original=original or {},
-                                    poll=record.get("status") in {"queued", "running"}))
+                                    poll=record.get("status") in ACTIVE_STATUSES))
 
     @router.get("/differential", response_class=HTMLResponse, include_in_schema=False)
     @router.get("/differential/{differential_id}", response_class=HTMLResponse, include_in_schema=False)
-    async def differential_page(request: Request, differential_id: str | None = None) -> Response:
+    def differential_page(request: Request, differential_id: str | None = None) -> Response:
         from ..records import read_record
 
         store = workspace()
@@ -687,10 +669,10 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
         history.sort(key=lambda item: str(item.get("created_at", "")), reverse=True)
         return HTMLResponse(_render("differential.html", request=request, record=record,
                                     records=history, targets=_target_views(store),
-                                    poll=bool(record and record.get("status") in {"queued", "running"})))
+                                    poll=bool(record and record.get("status") in ACTIVE_STATUSES)))
 
     @router.get("/dna/{dna_id}", response_class=HTMLResponse, include_in_schema=False)
-    async def dna_page(dna_id: str, request: Request) -> Response:
+    def dna_page(dna_id: str, request: Request) -> Response:
         store = workspace()
         document = _load_dna(store, dna_id)
         if document is None:
@@ -724,13 +706,13 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
                                     trial_id=trial_id, tables=tables))
 
     @router.get("/dna", response_class=HTMLResponse, include_in_schema=False)
-    async def dna_library(request: Request) -> Response:
+    def dna_library(request: Request) -> Response:
         return HTMLResponse(
             _render("dna_library.html", request=request, items=_dna_records(workspace()))
         )
 
     @router.get("/operations/{operation_id}", response_class=HTMLResponse, include_in_schema=False)
-    async def operation_page(operation_id: str, request: Request) -> Response:
+    def operation_page(operation_id: str, request: Request) -> Response:
         record = _load_operation(workspace(), operation_id)
         if record is None:
             return _not_found_page(request, "operation")
@@ -739,7 +721,7 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
         )
 
     @router.get("/dna/{dna_id}/download", include_in_schema=False)
-    async def dna_download(dna_id: str) -> Response:
+    def dna_download(dna_id: str) -> Response:
         if not _valid_id(dna_id):
             raise HTTPException(status_code=404, detail="unknown_dna")
         root, home = _workspace_paths(workspace())
@@ -794,6 +776,4 @@ def render_report(document: Mapping[str, Any] | Any) -> str:
     )
 
 
-render_investigation_report = render_report
-
-__all__ = ["install_web", "render_report", "render_investigation_report"]
+__all__ = ["install_web", "render_report"]

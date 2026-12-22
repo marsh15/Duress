@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import errno
+import functools
 import json
 import os
 import shutil
@@ -12,7 +14,34 @@ import tempfile
 import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
+
+
+async def outlast_cancellation(task: asyncio.Future) -> None:
+    """Wait for bounded cleanup work even if the caller is cancelled again."""
+    while not task.done():
+        try:
+            await asyncio.wait({task})
+        except asyncio.CancelledError:
+            continue
+    if not task.cancelled():
+        task.exception()  # retrieved, so a late failure is not logged as unhandled
+
+
+async def run_in_thread(function: Callable[..., Any], *args: Any) -> Any:
+    """Run bounded blocking work off the event loop.
+
+    A thread cannot be cancelled. When the caller is, wait for the thread to
+    finish first, so the operation keeps its admission while work continues.
+    """
+    # Not asyncio.to_thread: asyncio.run cancels every task at shutdown, and that
+    # task would then look finished while its thread still ran.
+    worker = asyncio.get_running_loop().run_in_executor(None, functools.partial(function, *args))
+    try:
+        return await asyncio.shield(worker)
+    except asyncio.CancelledError:
+        await outlast_cancellation(worker)
+        raise
 
 
 def duress_home(root: Path | None = None) -> Path:
@@ -27,7 +56,7 @@ def ensure_dirs(home: Path) -> None:
         (home / name).mkdir(parents=True, exist_ok=True)
 
 
-def atomic_write_text(path: Path, text: str) -> None:
+def atomic_write_text(path: Path, text: str, *, durable: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.",
@@ -37,13 +66,17 @@ def atomic_write_text(path: Path, text: str) -> None:
     try:
         with handle:
             handle.write(text)
+            if durable:
+                # Without this, a power loss can leave the renamed file empty.
+                handle.flush()
+                os.fsync(handle.fileno())
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
 
 
-def atomic_write_json(path: Path, payload: Any) -> None:
-    atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+def atomic_write_json(path: Path, payload: Any, *, durable: bool = False) -> None:
+    atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n", durable=durable)
 
 
 def read_json(path: Path) -> Any:
@@ -86,6 +119,9 @@ def process_start_time(pid: int) -> str | None:
             capture_output=True,
             text=True,
             timeout=2,
+            # ps prints local time: a record written under another TZ or locale
+            # must still identify the same process.
+            env={**os.environ, "LC_ALL": "C", "TZ": "UTC"},
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -453,7 +489,7 @@ def save_dna(home: Path, document: Any) -> Path:
         else document
     )
     path = dna_path(home, payload["dna_id"])
-    atomic_write_json(path, payload)
+    atomic_write_json(path, payload, durable=True)
     return path
 
 
@@ -462,6 +498,20 @@ def load_dna_payload(home: Path, dna_id: str) -> Any:
 
     # Preserve the raw loaded mapping for digest preflight; do not normalize it.
     return read_record(home / "dna", dna_id)
+
+
+def dna_summary(document: dict[str, Any]) -> dict[str, Any]:
+    """The index row for one DNA document whose nested sections are mappings."""
+    reproducer = document.get("reproducer", {})
+    return {
+        "dna_id": document.get("dna_id"),
+        "signature": reproducer.get("failure_signature"),
+        "control_level": reproducer.get("control_level"),
+        "p0": document.get("characterization", {}).get("p0"),
+        "template_id": document.get("provenance_scenario", {}).get("template_id"),
+        "created_at": document.get("provenance", {}).get("created_at"),
+        "reduction": document.get("reduction"),
+    }
 
 
 def list_dna(home: Path) -> list[dict[str, Any]]:
@@ -479,15 +529,5 @@ def list_dna(home: Path) -> list[dict[str, Any]]:
             for key in ("characterization", "provenance_scenario", "provenance")
         ):
             continue
-        items.append(
-            {
-                "dna_id": payload.get("dna_id"),
-                "signature": payload.get("reproducer", {}).get("failure_signature"),
-                "control_level": payload.get("reproducer", {}).get("control_level"),
-                "p0": payload.get("characterization", {}).get("p0"),
-                "template_id": payload.get("provenance_scenario", {}).get("template_id"),
-                "created_at": payload.get("provenance", {}).get("created_at"),
-                "reduction": payload.get("reduction"),
-            }
-        )
+        items.append(dna_summary(payload))
     return items
