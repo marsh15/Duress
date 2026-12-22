@@ -332,7 +332,7 @@ def test_redesign_themes_navigation_filters_and_mobile_drawer(page, theme):
     expect(page.get_by_text('No records match these filters.', exact=True)).to_be_visible()
     page.set_viewport_size({'width': 320, 'height': 720})
     expect(page.get_by_role('button', name='Open navigation', exact=True)).to_be_visible()
-    assert page.locator('#app-sidebar').evaluate('(node) => node.inert')
+    expect(page.locator('#app-sidebar')).to_have_js_property('inert', True)
     page.get_by_role('button', name='Open navigation', exact=True).click()
     expect(page.locator('.brand')).to_be_focused()
     page.keyboard.press('Escape')
