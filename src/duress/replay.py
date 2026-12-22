@@ -51,7 +51,6 @@ async def replay_document(
     limits: limits_module.Limits | None = None,
     policy: str = "replay",
     options: PreflightOptions | None = None,
-    public_key: str | None = None,
 ) -> ReplayRun:
     preflight = await preflight_async(
         payload, profile=profile, limits=limits, options=options

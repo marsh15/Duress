@@ -18,7 +18,7 @@ dependencies = [
 postgresql = ["psycopg[binary]>=3.2,<4"]
 
 [project.scripts]
-duress = "duress.cli:app"
+duress = "duress.cli:main"
 
 [dependency-groups]
 dev = [

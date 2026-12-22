@@ -9,6 +9,7 @@ bind address other than loopback.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import secrets
@@ -43,6 +44,7 @@ from .store import (
     force_kill_members,
     group_exists,
     group_members,
+    outlast_cancellation,
     process_start_time,
     release_pidfile,
     remove_pidfile,
@@ -206,6 +208,19 @@ class TrialSupervisor:
     # ------------------------------------------------------------------ #
     async def run(self) -> TrialObservation:
         try:
+            return await self._run()
+        except BaseException:
+            # No observation reaches the caller, so nobody else can clean up. Keep
+            # the directory only while a surviving group could still write to it.
+            if self._groups_gone():
+                shutil.rmtree(self.workdir, ignore_errors=True)
+                self._drop_pidfile()
+            raise
+        finally:
+            self._close_log()
+
+    async def _run(self) -> TrialObservation:
+        try:
             try:
                 await asyncio.wait_for(self._phases(), timeout=self.limits.watchdog_s)
             except asyncio.TimeoutError:
@@ -218,10 +233,14 @@ class TrialSupervisor:
                     f"harness_error:{type(exc).__name__}"
                 )
         finally:
+            settling = asyncio.ensure_future(self._settle())
             try:
-                await asyncio.shield(self._settle())
+                await asyncio.shield(settling)
             except asyncio.CancelledError:
                 self._force_kill_sync()
+                # Settlement still owns the work directory; let it finish before
+                # run() removes it. The kill above makes this prompt.
+                await outlast_cancellation(settling)
                 self.observation.duration_s = time.monotonic() - self.started_monotonic
                 raise
 
@@ -350,28 +369,29 @@ class TrialSupervisor:
 
         deadline = time.monotonic() + self.limits.phase("readiness")
         url = f"http://{self.config.host}:{self.port}/healthz"
-        while time.monotonic() < deadline:
-            if self.proc.returncode is not None:
-                return False
-            try:
-                async with httpx.AsyncClient(timeout=0.25) as client:
+        # Loopback only: an ambient HTTP_PROXY must not see this request.
+        async with httpx.AsyncClient(timeout=0.25, trust_env=False) as client:
+            while time.monotonic() < deadline:
+                if self.proc.returncode is not None:
+                    return False
+                try:
                     response = await client.get(url)
-            except httpx.HTTPError:
-                await asyncio.sleep(0.02)
-                continue
-            if response.status_code != 200:
-                await asyncio.sleep(0.02)
-                continue
-            try:
-                payload = response.json()
-            except ValueError:
-                await asyncio.sleep(0.02)
-                continue
-            if payload.get("instance") != self.expected_instance:
-                self.observation.instance_ok = False
-                self.observation.harness_errors.append("instance_mismatch")
-                return False
-            return True
+                except httpx.HTTPError:
+                    await asyncio.sleep(0.02)
+                    continue
+                if response.status_code != 200:
+                    await asyncio.sleep(0.02)
+                    continue
+                try:
+                    payload = response.json()
+                except ValueError:
+                    await asyncio.sleep(0.02)
+                    continue
+                if payload.get("instance") != self.expected_instance:
+                    self.observation.instance_ok = False
+                    self.observation.harness_errors.append("instance_mismatch")
+                    return False
+                return True
         return False
 
     async def _execute(self) -> None:
@@ -524,15 +544,8 @@ class TrialSupervisor:
             self.observation.snapshot = None
         finally:
             self.phase_timings["evaluate"] = time.monotonic() - start
-            if self.pidfile_written:
-                remove_pidfile(self.home, self.trial_id)
-                self.pidfile_written = False
-            if self.log_handle is not None:
-                try:
-                    self.log_handle.close()
-                except OSError:
-                    pass
-                self.log_handle = None
+            self._drop_pidfile()
+            self._close_log()
 
     # ------------------------------------------------------------------ #
     # Helpers
@@ -564,6 +577,26 @@ class TrialSupervisor:
             await process.wait()
             raise
         return process.returncode or 0, stdout, stderr
+
+    def _groups_gone(self) -> bool:
+        """True when no process of this trial can still write to its directory."""
+        return self.pgid is None or not group_exists(self.pgid)
+
+    def _drop_pidfile(self) -> None:
+        if self.pidfile_written:
+            # The next sweep reaps a leftover pidfile; failing to delete one must
+            # not replace a verdict or the exception being raised.
+            with contextlib.suppress(OSError):
+                remove_pidfile(self.home, self.trial_id)
+                self.pidfile_written = False
+
+    def _close_log(self) -> None:
+        if self.log_handle is not None:
+            try:
+                self.log_handle.close()
+            except OSError:
+                pass
+            self.log_handle = None
 
     def _signal_group(self, sig: int) -> None:
         if self.pgid is None:

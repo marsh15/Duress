@@ -7,7 +7,6 @@ pidfile sweep and the persistence of artifacts.
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +25,7 @@ from .store import (
     ensure_dirs,
     list_dna,
     load_dna_payload,
+    run_in_thread,
     save_dna,
     sweep,
 )
@@ -60,8 +60,9 @@ class Workspace:
         return self.home / "tmp"
 
 
-def _finish(workspace: Workspace) -> None:
-    sweep(workspace.home)
+async def _finish(workspace: Workspace) -> None:
+    # Reaping can wait seconds for a group to exit; keep the event loop free.
+    await run_in_thread(sweep, workspace.home)
 
 
 async def run_target_scenario(
@@ -76,7 +77,7 @@ async def run_target_scenario(
     seed = load_seed(profile)
     scenario = build_scenario(template_id, params or {}, profile.roles, seed)
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     with StubServer() as stub:
         return await run_scenario(
             OperationConfig(
@@ -105,7 +106,7 @@ async def build_dna(
     seed = load_seed(profile)
     scenario = build_scenario(template_id, params or {}, profile.roles, seed)
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     with StubServer() as stub:
         document, characterisation = await dna_module.build_dna(
             profile,
@@ -148,7 +149,7 @@ async def replay(
     payload = load_dna_payload(workspace.home, dna_id)
     profile = workspace.registry.get(target_id)
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     with StubServer() as stub:
         return await replay_document(
             payload,
@@ -177,7 +178,7 @@ async def replay_payload(
 
     profile = workspace.registry.get(target_id)
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     with StubServer() as stub:
         return await replay_document(
             payload,
@@ -204,7 +205,7 @@ async def verify_fix(
     vulnerable = workspace.registry.get(vulnerable_target_id)
     candidate = workspace.registry.get(candidate_target_id)
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     with StubServer() as stub:
         return await verify_document(
             payload,
@@ -217,13 +218,6 @@ async def verify_fix(
             limits=workspace.limits,
         )
 
-
-def default_workspace() -> Workspace:
-    return Workspace.discover()
-
-
-def hosted_mode() -> bool:
-    return os.environ.get("DURESS_HOSTED", "").lower() in {"1", "true", "yes"}
 
 # --------------------------------------------------------------------------- #
 # M3: investigations
@@ -247,7 +241,7 @@ async def investigate(
     profile = workspace.registry.get(target_id)
     config = LlmConfig.from_env() if llm_config == "env" else llm_config
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     with StubServer() as stub:
 
         async def reducer(payload: dict[str, Any], *, wall_deadline: float) -> dict[str, Any]:
@@ -275,7 +269,7 @@ async def investigate(
                 context, mode=mode, investigation_id=investigation_id, reduce=reduce
             )
         finally:
-            _finish(workspace)
+            await _finish(workspace)
 
 
 def load_investigation(workspace: Workspace, investigation_id: str) -> dict[str, Any]:
@@ -399,7 +393,7 @@ async def reduce_dna(
     )
     profile = workspace.registry.get(resolved)
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     with StubServer() as stub:
         try:
             return await _reduce_payload(
@@ -411,7 +405,7 @@ async def reduce_dna(
                 reduction_id=reduction_id,
             )
         finally:
-            _finish(workspace)
+            await _finish(workspace)
 
 
 def load_reduction(workspace: Workspace, reduction_id: str) -> dict[str, Any]:
@@ -453,7 +447,7 @@ async def differential(
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     workspace.prepare()
-    _finish(workspace)
+    await _finish(workspace)
     atomic_write_json(path, record)
     try:
         with StubServer() as stub:
@@ -485,14 +479,14 @@ async def differential(
                     )
                     atomic_write_json(path, record)
         record["status"] = "completed"
-    except Exception as exc:
+    except BaseException as exc:  # includes Ctrl-C and server shutdown
         record["status"] = "failed"
         record["error"] = f"{type(exc).__name__}: {exc}"
         raise
     finally:
         record["summary"] = diff.summarise(record["cells"])
         atomic_write_json(path, record)
-        _finish(workspace)
+        await _finish(workspace)
     return record
 
 

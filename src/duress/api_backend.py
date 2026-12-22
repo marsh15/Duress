@@ -13,8 +13,6 @@ the matching ``GET`` route.
 from __future__ import annotations
 
 import asyncio
-import hmac
-import re
 import uuid
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
@@ -26,10 +24,9 @@ from pydantic import BaseModel, Field
 from . import limits as limits_module
 from . import services
 from .orchestrator import MODES, initial_record, investigation_path, investigation_wall_s
-from .records import HISTORY_PAGE_SIZE
+from .records import ACTIVE_STATUSES, HISTORY_PAGE_SIZE, RECORD_ID
 from .store import atomic_write_json, current_process_owner, process_is_same_owner
 
-RECORD_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
 # --------------------------------------------------------------------------- #
@@ -128,15 +125,6 @@ def install_backend_routes(
     tasks: set[asyncio.Task] = set()
     app.state.backend_tasks = tasks
 
-    def has_token(authorization: str | None, x_duress_token: str | None) -> bool:
-        if settings.token is None:
-            # Fail closed on a hosted instance whose token was never configured.
-            return not settings.hosted
-        provided = x_duress_token
-        if authorization and authorization.lower().startswith("bearer "):
-            provided = authorization[7:].strip()
-        return bool(provided) and hmac.compare_digest(provided.encode(), settings.token.encode())
-
     previous_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
@@ -154,7 +142,7 @@ def install_backend_routes(
                         record = read_json(path)
                     except (OSError, ValueError):
                         continue
-                    if isinstance(record, dict) and record.get("status") in ("queued", "running"):
+                    if isinstance(record, dict) and record.get("status") in ACTIVE_STATUSES:
                         owner = record.get("owner")
                         if "owner" in record and (
                             not isinstance(owner, dict)
@@ -214,7 +202,7 @@ def install_backend_routes(
         x_duress_token: str | None = Header(default=None),
     ) -> InvestigationAccepted:
         # A.4: anonymous visitors may start cached investigations only.
-        if body.mode != "cached" and not has_token(authorization, x_duress_token):
+        if body.mode != "cached" and not settings.accepts_token(authorization, x_duress_token):
             raise HTTPException(status_code=401, detail="token_required")
         store = workspace()
         known_target(store, body.target_id)

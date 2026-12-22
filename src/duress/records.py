@@ -14,11 +14,13 @@ from uuid import uuid4
 
 from .store import atomic_write_json
 
-_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+RECORD_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+# Lifecycle states that still expect a worker; every other state is terminal.
+ACTIVE_STATUSES = ("queued", "running")  # a tuple: a malformed record may hold an unhashable status
 
 
 def read_record(directory: Path, record_id: str) -> dict[str, Any]:
-    if not _ID.fullmatch(record_id):
+    if not RECORD_ID.fullmatch(record_id):
         raise FileNotFoundError(record_id)
     path = directory / f"{record_id}.json"
     if path.is_symlink():
@@ -42,6 +44,8 @@ def ensure_showcase(workspace) -> None:
 
 
 def load_investigation_record(workspace, investigation_id: str) -> dict[str, Any]:
+    if not RECORD_ID.fullmatch(investigation_id):
+        raise FileNotFoundError(investigation_id)
     directory = workspace.home / "investigations"
     local = directory / f"{investigation_id}.json"
     if local.exists() or local.is_symlink():

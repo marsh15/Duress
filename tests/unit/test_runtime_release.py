@@ -64,5 +64,6 @@ def test_local_server_defaults_to_loopback_and_one_worker(monkeypatch):
     # Proxy headers are ignored unless an operator names the trusted proxies.
     assert observed == {
         "host": "127.0.0.1", "port": 8000, "log_level": "info", "forwarded_allow_ips": "",
+        "timeout_graceful_shutdown": 3,
     }
     assert uvicorn.Config(object(), **observed).workers == 1

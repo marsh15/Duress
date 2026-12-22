@@ -7,7 +7,6 @@ ordinary attempt outcomes, and only the execution deadline cancels work.
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -17,7 +16,6 @@ import httpx
 from . import signing
 from .limits import Limits
 from .models import (
-    AttemptPolicy,
     AttemptRecord,
     DeliverySpec,
     Schedule,
@@ -63,7 +61,7 @@ async def run_schedule(
     result = ExecutionResult()
 
     async with httpx.AsyncClient(transport=transport, follow_redirects=False,
-                                 trust_env=request_builder is None) as client:
+                                 trust_env=False) as client:
 
         async def send(
             delivery: DeliverySpec,
@@ -205,17 +203,3 @@ async def run_schedule(
     result.undispatched = max(0, _planned_attempts(schedule) - len(result.attempts))
     result.duration_s = time.monotonic() - base
     return result
-
-
-def resolved_policy(schedule: Schedule, delivery: DeliverySpec) -> AttemptPolicy:
-    timeout, attempts, backoff = schedule.resolve_attempts(delivery)
-    return AttemptPolicy(
-        attempt_timeout_ms=timeout,
-        max_attempts=attempts,
-        retry_on=list(schedule.delivery_policy.retry_on),
-        backoff_ms=backoff,
-    )
-
-
-def json_body(payload: dict[str, Any]) -> bytes:
-    return json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()

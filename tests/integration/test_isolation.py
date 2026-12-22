@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import signal
@@ -48,6 +49,18 @@ def make_config(registry, stub, workdir, target_id="razorpay-fixed", scenario=No
         home=workdir,
         **kwargs,
     )
+
+
+@contextlib.asynccontextmanager
+async def started(supervisor):
+    """A started target that is always settled, even when start-up times out."""
+    try:
+        assert await supervisor._prepare()
+        assert await supervisor._start()
+        yield
+    finally:
+        if supervisor.pgid is not None and group_exists(supervisor.pgid):
+            await supervisor._settle()
 
 
 def evaluate(registry, target_id, scenario, observation):
@@ -226,25 +239,24 @@ def test_pidfile_sweep_kills_matching_groups_and_spares_reused_pids(tmp_path):
 async def test_stale_call_makes_the_trial_inconclusive(registry, stub, tmp_path):
     scenario = built(registry, "razorpay-fixed", "S1")
     supervisor = TrialSupervisor(make_config(registry, stub, tmp_path, scenario=scenario))
-    assert await supervisor._prepare()
-    assert await supervisor._start()
-    stub.retire(supervisor.trial_id)
+    async with started(supervisor):
+        stub.retire(supervisor.trial_id)
 
-    delivery = scenario.schedule.deliveries[0]
-    body = json.dumps(event_payload(scenario.schedule, delivery, scenario.roles), separators=(",", ":")).encode()
-    headers = {
-        "Content-Type": "application/json",
-        "X-Razorpay-Event-Id": delivery.event_id,
-        "X-Razorpay-Signature": sign(supervisor.secret, body),
-    }
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            f"http://127.0.0.1:{supervisor.port}/webhooks/razorpay",
-            content=body,
-            headers=headers,
-        )
-    assert response.status_code == 502
-    await supervisor._settle()
+        delivery = scenario.schedule.deliveries[0]
+        body = json.dumps(event_payload(scenario.schedule, delivery, scenario.roles), separators=(",", ":")).encode()
+        headers = {
+            "Content-Type": "application/json",
+            "X-Razorpay-Event-Id": delivery.event_id,
+            "X-Razorpay-Signature": sign(supervisor.secret, body),
+        }
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"http://127.0.0.1:{supervisor.port}/webhooks/razorpay",
+                content=body,
+                headers=headers,
+            )
+        assert response.status_code == 502
+        await supervisor._settle()
     supervisor.observation.stub = StubObservation(**supervisor._stub_stats())
     verdict = evaluate(registry, "razorpay-fixed", scenario, supervisor.observation)
     assert verdict.status == "INCONCLUSIVE"
@@ -270,9 +282,7 @@ async def test_target_bind_loopback(registry, stub, tmp_path):
         TrialSupervisor(make_config(registry, stub, tmp_path, host="0.0.0.0"))
 
     supervisor = TrialSupervisor(make_config(registry, stub, tmp_path))
-    assert await supervisor._prepare()
-    assert await supervisor._start()
-    try:
+    async with started(supervisor):
         local = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             local.connect(("8.8.8.8", 80))
@@ -286,8 +296,6 @@ async def test_target_bind_loopback(registry, stub, tmp_path):
         assert httpx.get(
             f"http://127.0.0.1:{supervisor.port}/healthz", timeout=1.0
         ).status_code == 200
-    finally:
-        await supervisor._settle()
 
 
 @pytest.mark.asyncio
@@ -295,11 +303,10 @@ async def test_wal_copy_after_sigkill_is_readable(registry, stub, tmp_path):
     """A8: the copy of db + wal + shm survives a forced kill."""
     scenario = built(registry, "razorpay-fixed", "S1")
     supervisor = TrialSupervisor(make_config(registry, stub, tmp_path, scenario=scenario))
-    assert await supervisor._prepare()
-    assert await supervisor._start()
-    await supervisor._execute()
-    supervisor._signal_group(signal.SIGKILL)
-    await supervisor._settle()
+    async with started(supervisor):
+        await supervisor._execute()
+        supervisor._signal_group(signal.SIGKILL)
+        await supervisor._settle()
     assert supervisor.observation.snapshot is not None
     assert supervisor.observation.schema_ok is True
     assert supervisor.observation.attempts

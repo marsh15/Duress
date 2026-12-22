@@ -44,7 +44,7 @@ Reduction starts from a DNA page and records search, preflight, independent reva
 
 The default quotas are three operations per IP per hour and thirty per IP per day. A complete demonstration spanning investigation, replay, verification, reduction, and differential exceeds the hourly default. Run the local browser acceptance fixture for that full sequence; it explicitly raises its isolated test server's quotas, without changing hosted defaults. For a public demo, schedule actions within quota or configure an appropriate server policy deliberately.
 
-On startup, queued or running jobs whose recorded process is gone become failed with `interrupted_by_restart`. Recovery preserves live owners and unreadable process identities. Legacy jobs without ownership metadata follow the original restart rule. Shutdown cancels owned tasks and awaits target cleanup. These jobs do not resume automatically. Normal browser navigation leaves server-side work running. A missing or expired record returns 404; the UI reports unavailable progress instead of claiming completion.
+On startup, queued or running jobs whose recorded process is gone become failed with `interrupted_by_restart`. Recovery preserves live owners and unreadable process identities. Legacy jobs without ownership metadata follow the original restart rule. Shutdown cancels owned tasks and awaits target cleanup. Replay and verify-fix run inside their HTTP request, so shutdown gives them three seconds, then cancels them and settles the target. These jobs do not resume automatically. Normal browser navigation leaves server-side work running. A missing or expired record returns 404; the UI reports unavailable progress instead of claiming completion.
 
 ## Public deployment validation
 
