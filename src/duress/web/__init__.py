@@ -8,6 +8,7 @@ by the API's workspace.
 from __future__ import annotations
 
 import functools
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -358,10 +359,11 @@ def _reduced_document(reduction: Any) -> dict[str, Any] | None:
     return None
 
 
-def _reduction_view(document: Mapping[str, Any]) -> dict[str, Any]:
+def _reduction_view(document: Mapping[str, Any], candidate: Mapping[str, Any] | None = None) -> dict[str, Any]:
     reduction = document.get("reduction")
     reduction = reduction if isinstance(reduction, dict) else None
-    reduced = _reduced_document(reduction)
+    # The stored pointer holds only ids; ``candidate`` is the artifact it names.
+    reduced = _reduced_document(reduction) or (candidate if reduction else None)
     reduced_schedule = (
         reduced.get("reproducer", {}).get("schedule", {}) if reduced else None
     )
@@ -402,7 +404,8 @@ def _reduction_view(document: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _dna_view(document: Mapping[str, Any], *, showcase: bool = False) -> dict[str, Any]:
+def _dna_view(document: Mapping[str, Any], *, showcase: bool = False,
+              reduced: Mapping[str, Any] | None = None) -> dict[str, Any]:
     reproducer = document.get("reproducer") if isinstance(document.get("reproducer"), dict) else {}
     schedule = reproducer.get("schedule") if isinstance(reproducer.get("schedule"), dict) else {}
     characterization = document.get("characterization") if isinstance(document.get("characterization"), dict) else {}
@@ -423,7 +426,7 @@ def _dna_view(document: Mapping[str, Any], *, showcase: bool = False) -> dict[st
         "release_condition": reproducer.get("release_condition", "not recorded"),
         "release_conditions": characterization.get("release_conditions", {}),
         "violation_rows": _items(observations.get("violation_rows")),
-        "reduction": _reduction_view(document),
+        "reduction": _reduction_view(document, reduced),
         "provenance": document.get("provenance", {}),
         "derived_from": (document.get("provenance") or {}).get("reduced_from"),
         "target_id": (document.get("provenance") or {}).get("target_id", "razorpay-vulnerable"),
@@ -677,14 +680,19 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
         document = _load_dna(store, dna_id)
         if document is None:
             return _not_found_page(request, "Failure DNA")
-        from ..records import read_record
+        from ..records import operation_index, read_record
         try:
             bundled = read_record(Path(store.root) / "showcase" / "dna", dna_id)
         except FileNotFoundError:
             bundled = None
+        pointer = document.get("reduction")
+        reduced_id = pointer.get("reduced_dna_id") if isinstance(pointer, dict) else None
+        reduced = _load_dna(store, reduced_id) if isinstance(reduced_id, str) else None
         return HTMLResponse(_render("dna.html", request=request,
-                                    view=_dna_view(document, showcase=document == bundled),
-                                    evidence_ids=_evidence_ids(store)))
+                                    view=_dna_view(document, showcase=document == bundled, reduced=reduced),
+                                    evidence_ids=_evidence_ids(store),
+                                    operations=[_operation_view(record) for record in operation_index(store)
+                                                if record.get("dna_id") == dna_id][:8]))
 
     @router.get("/evidence/{trial_id}", response_class=HTMLResponse, include_in_schema=False)
     def evidence_page(trial_id: str, request: Request) -> Response:
@@ -713,12 +721,14 @@ def install_web(app: FastAPI, workspace: Callable[[], Any]) -> FastAPI:
 
     @router.get("/operations/{operation_id}", response_class=HTMLResponse, include_in_schema=False)
     def operation_page(operation_id: str, request: Request) -> Response:
-        record = _load_operation(workspace(), operation_id)
+        store = workspace()
+        record = _load_operation(store, operation_id)
         if record is None:
             return _not_found_page(request, "operation")
-        return HTMLResponse(
-            _render("operation.html", request=request, view=_operation_view(record))
-        )
+        view = _operation_view(record)
+        # An imported artifact is replayed without being saved, so it has no page.
+        saved = isinstance(view["dna_id"], str) and _load_dna(store, view["dna_id"]) is not None
+        return HTMLResponse(_render("operation.html", request=request, view=view, dna_saved=saved))
 
     @router.get("/dna/{dna_id}/download", include_in_schema=False)
     def dna_download(dna_id: str) -> Response:
@@ -750,11 +760,12 @@ def _report_css() -> str:
                     for name in ("tokens.css", "site.css", "workspace.css"))
     # Reports remain portable without a running server or external font requests.
     import base64
-    for font in ("Geist", "GeistMono"):
-        encoded = base64.b64encode((_STATIC / "fonts" / f"{font}.woff2").read_bytes()).decode("ascii")
-        css = css.replace(f"fonts/{font}.woff2", f"data:font/woff2;base64,{encoded}")
-    license_text = (_STATIC / "fonts" / "LICENSE.txt").read_text(encoding="utf-8")
-    return "/* Embedded Geist font license\n" + license_text + "\n*/\n" + css
+    fonts = _STATIC / "fonts"
+    css = re.sub(r"fonts/([A-Za-z-]+\.woff2)", lambda match: "data:font/woff2;base64,"
+                 + base64.b64encode((fonts / match[1]).read_bytes()).decode("ascii"), css)
+    licenses = "\n".join((fonts / name).read_text(encoding="utf-8")
+                         for name in ("LICENSE.txt", "BarlowSemiCondensed-OFL.txt"))
+    return "/* Embedded font licenses\n" + licenses + "\n*/\n" + css
 
 
 def render_report(document: Mapping[str, Any] | Any) -> str:

@@ -281,7 +281,7 @@ def historical_document() -> str:
         module.ROOT = Path(temporary)
         with contextlib.redirect_stdout(io.StringIO()):
             module.render()
-        generated = Path(temporary) / "docs" / "EVIDENCE.md"
+        generated = Path(temporary) / ".duress" / "m0-evidence.md"
         return generated.read_text() if generated.exists() else ""
 
 

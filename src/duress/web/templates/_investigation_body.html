@@ -320,7 +320,7 @@
     </article>
     {% endfor %}
   </div>
-  {% else %}<p class="empty-note">No hypotheses were recorded. Source-grounded investigator runs are pending.</p>{% endif %}
+  {% else %}<p class="empty-note">{% if view.mode_effective == 'exhaustive' %}Exhaustive mode runs the fixed scenario set and forms no hypotheses.{% else %}No hypotheses were recorded for this investigation.{% endif %}</p>{% endif %}
 </section>
 
 {% if view.trials %}
@@ -356,7 +356,7 @@
 <section class="content-section observed-attempts" aria-labelledby="attempts-title">
   <div class="section-heading compact-heading"><div><h2 id="attempts-title">Observed delivery attempts</h2><p class="section-note">Representative execution</p></div><span class="section-count">{{ view.observed_attempts|length }} recorded attempts</span></div>
   <div class="table-wrap" tabindex="0"><table class="data-table"><caption class="visually-hidden">Actual delivery attempts from the retained representative DNA</caption><thead><tr><th scope="col">Delivery</th><th scope="col">Attempt</th><th scope="col">Outcome</th><th scope="col">HTTP</th><th scope="col">Response</th><th scope="col">Started</th><th scope="col">Ended</th></tr></thead><tbody>
-  {% for attempt in view.observed_attempts %}<tr><th scope="row"><code>{{ attempt.delivery_id|default('') }}</code></th><td>{{ attempt.attempt|default('—') }}</td><td>{{ attempt.outcome|default('—') }}</td><td>{{ attempt.status_code|default('—') }}</td><td>{{ attempt.body_status|default('—') }}</td><td>{{ attempt.started_s|default('—') }}</td><td>{{ attempt.ended_s|default('—') }}</td></tr>{% endfor %}
+  {% for attempt in view.observed_attempts %}<tr><th scope="row"><code>{{ attempt.delivery_id|default('') }}</code></th><td>{{ attempt.attempt|default('—') }}</td><td>{{ attempt.outcome|default('—') }}</td><td>{{ attempt.status_code|default('—', true) }}</td><td>{{ attempt.body_status|default('—', true) }}</td><td>{{ attempt.started_s|default('—') }}</td><td>{{ attempt.ended_s|default('—') }}</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
 {% endif %}

@@ -190,7 +190,7 @@ remain distinct from investigation/reduction IDs. The backend lifespan still
 owns cancellation cleanup and restart reconciliation. Focused merge tests check
 route uniqueness, shared admission, showcase browsing, saved payload equality,
 and rendering of both legacy and current records. Combined verification results
-are recorded in `IMPLEMENTATION_LOG.md`.
+are recorded in `archive/IMPLEMENTATION_LOG.md`.
 
 ## Integration prerequisites and limits
 
@@ -207,7 +207,7 @@ real exhaustive scenarios. Committed fixtures are explicitly authored, keyed
 by model/prompt; regenerate with `uv run python scripts/build_llm_fixture.py`
 after relevant source/prompt edits. Genuine hosted inference and the five-run
 live-versus-exhaustive experiment have not been verified; controlled HTTP
-fixtures verify client behavior. See `M3_M4.md` and `IMPLEMENTATION_LOG.md` for
+fixtures verify client behavior. See `archive/M3_M4.md` and `archive/IMPLEMENTATION_LOG.md` for
 executed acceptance evidence and remaining deployment limitations.
 
 ## Final product integration

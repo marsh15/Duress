@@ -10,8 +10,9 @@ What this establishes is narrow: a schedule that reproduced under the same
 fault, expectation and invariant pack with fewer deliveries, and — only when
 every admissible candidate was tested and none was unknown — 1-minimality with
 respect to admissible single-delivery removal. It never claims global
-minimality, and a reduced document is only primary after a separate ``replay``
-re-validation.
+minimality. When every removal is rejected the original runs once more, because
+on a target where it no longer fails a rejection says nothing. A reduced
+document is only primary after a separate ``replay`` re-validation.
 
 Deviation from the plan's claim table: the "otherwise" row assumes something was
 removed ("reduced; 1-minimality not established"). When nothing was removed and
@@ -103,6 +104,8 @@ class ReductionResult(StrictModel):
     admissible_tested: int = 0
     budget_exhausted: bool = False
     trials: int = 0
+    # None when no removal was tested, or the budget ended before the check.
+    original_reproduced: bool | None = None
     reduced_schedule: dict[str, Any] | None = None
 
 
@@ -479,11 +482,29 @@ async def reduce_schedule(
         if not progressed:
             done = True
 
+    # A rejected removal shows that its delivery is needed only if the original still
+    # fails here, under the same policy. An accepted removal has already shown that.
+    original_reproduced: bool | None = True if accepted else None
+    satisfies_policy = bool(accepted)
+    if admissible_tested and not accepted and not exhausted:
+        control = await executor(scenario)
+        verdict, _ = classify(
+            control,
+            signature=signature,
+            release_condition=release_condition,
+            parties=parties,
+            required_valid=required_valid,
+        )
+        trials += control.result.trials
+        exhausted = control.result.budget_exhausted
+        original_reproduced = control.result.signature_counts.get(signature.key, 0) > 0
+        satisfies_policy = verdict == "accept"
+
     reduced_ids = [item.id for item in current.deliveries]
     if admissible_tested == 0:
         status: Literal["reduced", "not_reduced", "no_admissible_reductions", "skipped"]
         status, claim = "no_admissible_reductions", CLAIM_NONE
-    elif not exhausted and unknown == 0:
+    elif not exhausted and unknown == 0 and satisfies_policy:
         status = "reduced" if accepted else "not_reduced"
         claim = CLAIM_MINIMAL
     else:
@@ -498,6 +519,7 @@ async def reduce_schedule(
         admissible_tested=admissible_tested,
         budget_exhausted=exhausted,
         trials=trials,
+        original_reproduced=original_reproduced,
         reduced_schedule=canonical_dict(current) if accepted else None,
     )
 
@@ -708,9 +730,14 @@ async def reduce_document(
         run.reason = result.skip_reason
         return run
     if result.status != "reduced":
-        if any(item.budget_exhausted for item in result.candidates):
+        if result.budget_exhausted and (
+            result.original_reproduced is not None or any(item.budget_exhausted for item in result.candidates)
+        ):
             run.outcome = "INCONCLUSIVE"
             run.reason = "budget_exhausted"
+        elif result.original_reproduced is False:
+            run.outcome = "INCONCLUSIVE"
+            run.reason = "original_not_reproduced"
         return run
 
     reduced_schedule = Schedule.model_validate(result.reduced_schedule)

@@ -79,7 +79,10 @@ def _evidence_record() -> dict:
                 "after": snapshot,
                 "execution": {"attempts": [{"delivery_id": "first", "attempt": 1,
                                              "outcome": "response", "status_code": 200,
-                                             "duration_ms": 8}]},
+                                             "started_s": 0.25, "ended_s": 0.258},
+                                            {"delivery_id": "first", "attempt": 2,
+                                             "outcome": "timeout", "status_code": None,
+                                             "started_s": 0.3, "ended_s": 0.4}]},
                 "invariants": [{"id": "requested-activation-exists", "version": 1,
                                 "status": "satisfied", "reason": "expected_effect_observed",
                                 "identities": [{"id": 1}],
@@ -124,6 +127,8 @@ def test_registered_project_read_journey_shows_safe_details_and_real_evidence(
     assert "requested-activation-exists@1" in evidence.text
     assert "resource-a" in evidence.text
     assert "No result proves universal correctness" in evidence.text
+    assert "<td>200</td><td>8.0 ms</td>" in evidence.text
+    assert "<td>timeout</td><td>—</td><td>100.0 ms</td>" in evidence.text
     assert "Recorded business-state investigation" in report.text
 
     api_record = client.get("/api/projects/ticket-service/investigations/run-001")
@@ -257,3 +262,17 @@ def test_workbench_reconciles_registered_orphaned_queue_on_start(tmp_path,monkey
     client=_client(home=home)
     assert client.app.state.external_recovery['ticket-service']['count']==1
     assert store.load('operations','orphan-queue')['status']=='interrupted'
+
+
+def test_operation_page_leads_with_the_outcome_and_folds_the_record(tmp_path, monkeypatch) -> None:
+    _registered_project(tmp_path, monkeypatch)
+    counts = {"valid": 5, "fail": 5, "inconclusive": 0}
+    ProjectStore("ticket-service").save("operations", {
+        "operation_id": "op-1", "operation": "verify", "project": "ticket-service", "status": "completed",
+        "result": {"outcome": "NOT_VERIFIED", "reason": "still_fails", "control": {"result": counts}},
+    }, "op-1")
+    page = _client(home=tmp_path).get("/projects/ticket-service/operations/op-1").text
+    assert '<th scope="row">Outcome</th><td><strong>NOT VERIFIED</strong></td>' in page
+    assert "<strong>Reason:</strong> still fails" in page
+    assert "<strong>Control:</strong> 5 valid, 5 failed, 0 inconclusive" in page
+    assert page.index("NOT VERIFIED") < page.index("Inspect complete operation result")

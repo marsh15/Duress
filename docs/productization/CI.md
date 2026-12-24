@@ -35,15 +35,15 @@ jobs:
       duress-ref: <duress-commit-sha>
       application-bundle: examples/ticketing.bundle
       application-path: .
-      app-requirements-path: requirements-ci.txt
-      config-path: duress/duress.toml
+      config-path: duress/fixed.toml
       scenario: concurrent-duplicate
       install-application: true
 ```
 
 `duress-ref` is required because the called workflow runs in the caller's GitHub
-context and cannot infer which Duress ref supplied it. Omit
-`app-requirements-path` when the target has no additional Python dependencies.
+context and cannot infer which Duress ref supplied it. Set
+`app-requirements-path` when the target needs Python dependencies that its
+package does not declare.
 The config's PostgreSQL observer should use
 `database_ref = "DURESS_TICKETING_DB"`; the workflow supplies that variable at
 runtime. It runs the selected scenario when supplied, otherwise all configured

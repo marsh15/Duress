@@ -13,7 +13,7 @@ import tomllib
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Iterable, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -41,8 +41,10 @@ class EntitySpec(StrictModel):
     @model_validator(mode="after")
     def validate_columns(self) -> EntitySpec:
         from .storage import _key_is_sensitive
-        if any(_key_is_sensitive(column) for column in self.columns):
-            raise ValueError("credential-like observation fields are forbidden; select non-secret business attributes")
+        sensitive = [column for column in self.columns if _key_is_sensitive(column)]
+        if sensitive:
+            raise ValueError("credential-like observation fields are forbidden; select non-secret business "
+                             f"attributes instead of: {', '.join(sensitive)}")
         if len(set(self.columns)) != len(self.columns):
             raise ValueError("entity columns must be unique")
         if self.key not in self.columns:
@@ -435,6 +437,26 @@ def _validate_context_entity(contract: Contract, entity: str, match: dict[str, S
         raise ValueError(f"context for {entity!r} references undeclared columns: {', '.join(sorted(unknown))}")
 
 
+def unchecked_declarations(contract: Contract, context: EvaluationContext, *,
+                           acknowledged: bool = False) -> list[str]:
+    """Scenario expectations that no invariant reads, so they could never fail."""
+    checked = {(invariant.kind, getattr(invariant, "entity", None)) for invariant in contract.invariants}
+    unchecked = [
+        f"{field} for {item.entity!r} needs the {kind} invariant"
+        for field, kind, items in (
+            ("expected_effects", "expected_effect", context.expected_effects),
+            ("required_transitions", "state_transition", context.required_transitions),
+            ("scopes", "scope_ownership", context.scopes),
+        )
+        for item in items
+        if (kind, item.entity) not in checked
+    ]
+    if ((acknowledged or context.acknowledgement is not None)
+            and ("acknowledgement_consistency", None) not in checked):
+        unchecked.append("acknowledgements need the acknowledgement_consistency invariant")
+    return unchecked
+
+
 def _snapshot_problem(
     contract: Contract, snapshot: Snapshot, *, is_after: bool
 ) -> tuple[InvariantStatus, str, str] | None:
@@ -541,12 +563,12 @@ def _evaluate_one(
             return "invalid", "ambiguous_target_key", [], (
                 f"Target entity {invariant.target_entity!r} contains duplicate keys."
             )
-        known = set(target_values)
+        known = _ValueIndex((row[invariant.target_key], row) for row in targets)
         missing_rows = [
             {contract.entities[invariant.entity].key: row[contract.entities[invariant.entity].key]}
             for row in after.entities[invariant.entity]
             if row[invariant.reference] is None
-            or _stable_key({invariant.target_key: row[invariant.reference]}) not in known
+            or not known.find(row[invariant.reference])
         ]
         if missing_rows:
             return "violated", "missing_reference", _sort_identities(missing_rows), (
@@ -589,26 +611,29 @@ def _evaluate_one(
         spec = contract.entities[invariant.entity]
         before_rows = _rows_by_key(before.entities[invariant.entity], spec.key)
         after_rows = _rows_by_key(after.entities[invariant.entity], spec.key)
-        allowed = {(pair.from_state, pair.to_state) for pair in invariant.allowed}
+
+        def permitted(old_state: Any, new_state: Any) -> bool:
+            return any(_values_equal(old_state, pair.from_state) and _values_equal(new_state, pair.to_state)
+                       for pair in invariant.allowed)
+
         failures: list[dict[str, Scalar]] = []
         for key, old in before_rows.items():
             new = after_rows.get(key)
             if new is None or old[invariant.field] == new[invariant.field]:
                 continue
-            if (old[invariant.field], new[invariant.field]) not in allowed:
+            if not permitted(old[invariant.field], new[invariant.field]):
                 failures.append({spec.key: old[spec.key]})
         for required in context.required_transitions:
             if required.entity != invariant.entity:
                 continue
-            identity = _stable_key({spec.key: required.identity})
-            old = before_rows.get(identity)
-            new = after_rows.get(identity)
+            old = _find_row(before_rows.values(), spec.key, required.identity)
+            new = _find_row(after_rows.values(), spec.key, required.identity)
             if (
                 old is None
                 or new is None
-                or old[invariant.field] != required.from_state
-                or new[invariant.field] != required.to_state
-                or (required.from_state, required.to_state) not in allowed
+                or not _values_equal(old[invariant.field], required.from_state)
+                or not _values_equal(new[invariant.field], required.to_state)
+                or not permitted(required.from_state, required.to_state)
             ):
                 failures.append({spec.key: required.identity})
         if failures:
@@ -623,23 +648,18 @@ def _evaluate_one(
     if isinstance(invariant, ValueConsistencyInvariant):
         if invariant.mode == "fields_equal":
             related = after.entities[invariant.related_entity]
-            by_related_key: dict[str, dict[str, Any]] = {}
-            for row in related:
-                key = _stable_key({invariant.related_key: row[invariant.related_key]})
-                if key in by_related_key:
-                    return "invalid", "ambiguous_related_key", [], (
-                        f"Related entity {invariant.related_entity!r} contains duplicate keys."
-                    )
-                by_related_key[key] = row
+            by_related_key = _ValueIndex((row[invariant.related_key], row) for row in related)
+            if any(len(by_related_key.find(row[invariant.related_key])) > 1 for row in related):
+                return "invalid", "ambiguous_related_key", [], (
+                    f"Related entity {invariant.related_entity!r} contains duplicate keys."
+                )
             failures: list[dict[str, Scalar]] = []
             missing_related = False
             for row in after.entities[invariant.entity]:
-                related_row = by_related_key.get(
-                    _stable_key({invariant.related_key: row[invariant.reference]})
-                )
-                if related_row is None:
+                matches = by_related_key.find(row[invariant.reference])
+                if not matches:
                     missing_related = True
-                elif not _values_equal(row[invariant.field], related_row[invariant.related_field]):
+                elif not all(_values_equal(row[invariant.field], match[invariant.related_field]) for match in matches):
                     failures.append(_identity(contract, invariant.entity, row))
             if failures:
                 return "violated", "value_mismatch", _sort_identities(failures), (
@@ -654,12 +674,8 @@ def _evaluate_one(
 
         parents = after.entities[invariant.entity]
         children = after.entities[invariant.related_entity]
-        counts: dict[str, int] = {}
-        for child in children:
-            reference = child[invariant.reference]
-            if reference is not None:
-                key = _stable_key({invariant.related_key: reference})
-                counts[key] = counts.get(key, 0) + 1
+        by_reference = _ValueIndex((child[invariant.reference], child) for child in children
+                                   if child[invariant.reference] is not None)
         failures = []
         for parent in parents:
             capacity = parent[invariant.field]
@@ -669,7 +685,7 @@ def _evaluate_one(
                     f"Capacity field {invariant.entity!r}.{invariant.field} must contain a "
                     "non-negative finite number."
                 )
-            count = counts.get(_stable_key({invariant.related_key: parent[invariant.related_key]}), 0)
+            count = len(by_reference.find(parent[invariant.related_key]))
             if Decimal(count) > numeric_capacity:
                 failures.append({contract.entities[invariant.entity].key: parent[
                     contract.entities[invariant.entity].key
@@ -690,14 +706,14 @@ def _evaluate_one(
                 f"Scenario context contains no allowed identity scope for {invariant.entity!r}."
             )
         spec = contract.entities[invariant.entity]
-        allowed = {_stable_key({spec.key: identity}) for scope in scopes for identity in scope.identities}
+        allowed = _ValueIndex((identity, {}) for scope in scopes for identity in scope.identities)
         before_rows = _rows_by_key(before.entities[invariant.entity], spec.key)
         after_rows = _rows_by_key(after.entities[invariant.entity], spec.key)
         changed = []
         for key in before_rows.keys() | after_rows.keys():
             old = before_rows.get(key)
             new = after_rows.get(key)
-            if _stable_key({spec.key: (old or new)[spec.key]}) not in allowed and not _rows_equal(old, new):
+            if not allowed.find((old or new)[spec.key]) and not _rows_equal(old, new):
                 changed.append({spec.key: (old or new)[spec.key]})
         if changed:
             return "violated", "out_of_scope_change", _sort_identities(changed), (
@@ -805,14 +821,55 @@ def _same_row_multiset(left: list[dict[str, Any]], right: list[dict[str, Any]]) 
     return sorted(_stable_key(row) for row in left) == sorted(_stable_key(row) for row in right)
 
 
+class _DecimalText(str):
+    """Text of a database decimal. It compares by value, so 10.5 matches a declared "10.50"."""
+
+
+def _is_text(value: Any) -> bool:
+    return isinstance(value, str) and not isinstance(value, _DecimalText)
+
+
 def _values_equal(left: Any, right: Any) -> bool:
-    if isinstance(left, str) and isinstance(right, str):
+    """Compare an observed value with a declared or related one.
+
+    Databases store the same business value with different types: SQLite keeps a
+    BOOLEAN as 0 or 1, and a TEXT foreign key can reference an INTEGER identity.
+    Two plain strings are compared exactly, so the ids "1" and "01" stay distinct.
+    """
+    if _is_text(left) and _is_text(right):
         return left == right
+    if isinstance(left, bool) and isinstance(right, bool):
+        return left is right
+    for flag, other in ((left, right), (right, left)):
+        if isinstance(flag, bool):
+            return isinstance(other, (int, float)) and other == flag
     left_number = _as_decimal(left)
     right_number = _as_decimal(right)
     if left_number is not None and right_number is not None:
         return left_number == right_number
     return type(left) is type(right) and _canonical_value(left) == _canonical_value(right)
+
+
+class _ValueIndex:
+    """Rows by one value, found in constant time with the equality of ``_values_equal``."""
+
+    def __init__(self, entries: Iterable[tuple[Any, dict[str, Any]]]) -> None:
+        self._buckets: dict[Decimal | str, list[tuple[Any, dict[str, Any]]]] = {}
+        for value, row in entries:
+            self._buckets.setdefault(self._bucket(value), []).append((value, row))
+
+    @staticmethod
+    def _bucket(value: Any) -> Decimal | str:
+        # Coarser than equality on purpose: "1", "01", 1 and True share a bucket.
+        number = Decimal(int(value)) if isinstance(value, bool) else _as_decimal(value)
+        return _stable_key(value) if number is None else number
+
+    def find(self, value: Any) -> list[dict[str, Any]]:
+        return [row for stored, row in self._buckets.get(self._bucket(value), []) if _values_equal(stored, value)]
+
+
+def _find_row(rows: Iterable[dict[str, Any]], key: str, identity: Any) -> dict[str, Any] | None:
+    return next((row for row in rows if _values_equal(row[key], identity)), None)
 
 
 def _as_decimal(value: Any) -> Decimal | None:
@@ -843,7 +900,7 @@ def _canonical_value(value: Any) -> Any:
             raise ValueError("non-finite decimals are unsupported")
         if value == value.to_integral_value():
             return int(value)
-        return format(value.normalize(), "f")
+        return _DecimalText(format(value.normalize(), "f"))
     if isinstance(value, datetime):
         if value.tzinfo is not None:
             value = value.astimezone(timezone.utc)

@@ -40,6 +40,7 @@ records; rendering a report never executes an integration.
 | `GET /projects/{project}` | Contract, adapters, scenarios, recent runs, and artifacts |
 | `GET /projects/{project}/investigations/{id}` | Recorded invariant and persisted-state evidence |
 | `GET /projects/{project}/investigations/{id}/report` | Static HTML report from the saved record |
+| `GET /projects/{project}/operations/{id}` | Saved operation status, refreshed until it ends |
 | `GET /api/projects` | Safe registered project list |
 | `GET /api/projects/{project}` | Safe registered project details |
 | `GET /api/projects/{project}/operations/{id}` | Persisted operation envelope and result |

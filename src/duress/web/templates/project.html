@@ -50,7 +50,7 @@
     </form>
     <p class="field-help">An investigation uses the manifest’s registered scenario and policy. It cannot accept a caller-supplied path, command, target URL, or manifest.</p>
     <p id="external-action-status" class="form-message" role="status" aria-live="polite"></p>
-    <pre id="external-action-result" hidden aria-live="polite"></pre>
+    <details id="external-action-result" class="artifact-json" hidden><summary>Inspect complete operation record</summary><pre tabindex="0"></pre></details>
   </div>
   <p class="panel-footnote">HTTP 202 means the operation was accepted. Poll its saved status page for completion. Each run has a five-minute server lifecycle bound.</p>
 </section>
@@ -96,7 +96,7 @@
 <section class="records-section" aria-labelledby="external-operation-title">
   <div class="section-heading"><div><h2 id="external-operation-title">Recent operations</h2></div><span class="section-count">{{ operations|length }} records</span></div>
   {% if operations %}<ul class="record-list">
-    {% for envelope in operations %}{% set op = envelope.payload %}<li class="record-list-row"><a class="record-list-main" href="/projects/{{ project.project }}/operations/{{ envelope.record_id }}"><strong>{{ op.operation|default('External operation') }} · {{ op.status|default(envelope.status|default('recorded')) }}</strong><span>{{ op.error|default(op.result.outcome|default(op.result.verdict|default('Open operation details'))) }}</span><code>{{ envelope.record_id }}</code></a><a href="/api/projects/{{ project.project }}/operations/{{ envelope.record_id }}">Poll JSON</a></li>{% endfor %}
+    {% for envelope in operations %}{% set op = envelope.payload %}{% set result = op.result|default({}, true) %}<li class="record-list-row"><a class="record-list-main" href="/projects/{{ project.project }}/operations/{{ envelope.record_id }}"><strong>{{ op.operation|default('External operation') }} · {{ op.status|default(envelope.status|default('recorded')) }}</strong><span>{{ op.error or result.outcome or result.verdict or 'Open operation details' }}</span><code>{{ envelope.record_id }}</code></a><a href="/api/projects/{{ project.project }}/operations/{{ envelope.record_id }}">Poll JSON</a></li>{% endfor %}
   </ul>{% else %}<p class="empty-note">No operation records yet.</p>{% endif %}
 </section>
 
@@ -111,22 +111,34 @@
     status.textContent = message;
     status.classList.toggle("message-error", isError);
   };
+  const problems = {
+    rate_limited: "The operation limit has been reached. Wait before starting another operation.",
+    operation_in_progress: "Another operation is already running. Wait for it to finish, then retry.",
+    token_required: "This server requires an access token. Enter it above and try again.",
+  };
+  const requestProblem = (code, detail) => {
+    if (typeof detail !== "string") return `The request was rejected (HTTP ${code}). Check the selected values.`;
+    return problems[detail] || `The request was rejected (${detail.replaceAll("_", " ")}).`;
+  };
   const renderOperation = (envelope) => {
     const payload = envelope.payload || {};
     output.hidden = false;
-    output.textContent = JSON.stringify(payload, null, 2);
+    output.querySelector("pre").textContent = JSON.stringify(payload, null, 2);
+    const result = payload.result || {};
+    const outcome = result.outcome || result.verdict || result.configuration;
+    const summary = outcome ? `${payload.operation || "Operation"}: ${outcome.replaceAll("_", " ")}. ` : "";
     if (payload.investigation_id) {
       const link = document.createElement("a");
       link.href = `/projects/${encodeURIComponent(projectId)}/investigations/${encodeURIComponent(payload.investigation_id)}`;
       link.textContent = "Open investigation evidence";
-      status.replaceChildren(link);
+      status.replaceChildren(summary, link);
     } else if (payload.reduced_dna_id) {
       const link = document.createElement("a");
       link.href = `/api/projects/${encodeURIComponent(projectId)}/dna/${encodeURIComponent(payload.reduced_dna_id)}/download`;
       link.textContent = "Download reduced Failure DNA";
-      status.replaceChildren(link);
+      status.replaceChildren(summary, link);
     } else if (payload.status) {
-      showStatus(`${payload.operation || "Operation"}: ${payload.status}`);
+      showStatus(summary || `${payload.operation || "Operation"}: ${payload.status}`);
     }
   };
   const poll = async (accepted) => {
@@ -167,7 +179,7 @@
           method: "POST", headers: requestHeaders, body: hasBody ? JSON.stringify(body) : undefined,
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.detail || `Request failed (${response.status})`);
+        if (!response.ok) throw new Error(requestProblem(response.status, result.detail));
         await poll(result);
       } catch (error) {
         showStatus(error.message || "Request failed", true);

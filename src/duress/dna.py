@@ -165,9 +165,11 @@ class Characterisation:
 
 def _release_conditions(result: ScenarioResult) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for observation in result.observations:
-        key = observation.stub.released_by or "none"
-        counts[key] = counts.get(key, 0) + 1
+    for observation, verdict in zip(result.observations, result.verdicts, strict=False):
+        # A trial without a verdict is not part of p0, so it says nothing here either.
+        if verdict.status in {"PASS", "FAIL"}:
+            key = observation.stub.released_by or "none"
+            counts[key] = counts.get(key, 0) + 1
     return counts
 
 

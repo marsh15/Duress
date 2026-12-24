@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# M0 acceptance gate. Used identically locally and inside the container.
+# M0 acceptance gate. Needs a development checkout; the published image has no test tools.
 #
-#   scripts/m0_gate.sh                 # gate + measured experiments + EVIDENCE.md
-#   scripts/m0_gate.sh --gates-only    # gate only (Docker / CI)
+#   scripts/m0_gate.sh                 # gate + measured experiments + rendered M0 evidence
+#   scripts/m0_gate.sh --gates-only    # gate only (CI)
 #
 # Exit codes: 0 only when every gate passes. pytest exit codes 4 (bad path) and
 # 5 (nothing collected) fail here as well.
@@ -38,7 +38,7 @@ if [ "${1:-}" != "--gates-only" ]; then
     echo "-- measured experiments (E4-E6, not gates)"
     uv run pytest tests/m0/test_e4_disconnect.py tests/m0/test_e5_rates.py tests/m0/test_e6_timing.py -q -s
     uv run python scripts/m0_evidence.py render
-    echo "-- docs/EVIDENCE.md regenerated"
+    echo "-- .duress/m0-evidence.md rendered"
 fi
 
 echo "== M0 gate passed (${GATE_LABEL}) in $((SECONDS - START))s =="

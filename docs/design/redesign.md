@@ -1,5 +1,7 @@
 # Duress evidence instrument
 
+> Historical record of the first redesign. The current system is the timetable design in [DESIGN.md](DESIGN.md); the palette, type sizes and asset budgets below no longer describe the shipped files.
+
 ## Audit and reference lock
 
 Baseline: productization commit `479a1f3`, with FastAPI, Jinja, HTMX and vanilla JavaScript.

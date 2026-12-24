@@ -1,9 +1,11 @@
 .venv/
 .git/
 .pytest_cache/
-__pycache__/
-*.py[cod]
-.DS_Store
+**/__pycache__/
+**/*.py[cod]
+**/.DS_Store
+.ruff_cache/
+.impeccable/
 .duress/
 .duress-productization/
 dist/

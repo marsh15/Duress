@@ -59,9 +59,11 @@ def build_dna(project: LoadedProject, scenario: Scenario, result: dict[str, Any]
     provenance = matching_trials[0]["before"]["provenance"]
     reproducer["observed_schema"]={k:provenance.get(k) for k in ("adapter","version","read_only","schema_fingerprint")}
     # Refuse rather than silently changing hashed business data during export.
-    from .storage import _redact
-    if redact(project, reproducer) != reproducer or _redact(reproducer) != reproducer:
-        raise ValueError("portable reproducer contains a resolved credential; remove it from fixtures/configuration")
+    # The assumptions are Duress's own fixed text, so a match there is no leak.
+    exported = {name: value for name, value in reproducer.items() if name != "assumptions"}
+    if redact(project, exported) != exported:
+        raise ValueError("Failure DNA was not exported: the reproducer contains the value of a configured "
+                         "environment reference; remove it from the fixtures or configuration")
     return {"schema":"external-dna@1","dna_id":canonical_sha256(reproducer),"reproducer":reproducer,
             "characterization":{**sample,
                  "provenance":"actual local HTTP deliveries and declared database observer"}}
@@ -114,6 +116,19 @@ def preflight(payload: dict[str, Any], project: LoadedProject, *, allow_reductio
     return scenario
 
 
+def _undecided(series: dict[str, Any]) -> str:
+    """Why a series produced no verdict, from its trials rather than the quota alone."""
+    reasons = {reason for trial in series["trials"] if trial["verdict"]["status"] == "INCONCLUSIVE"
+               for reason in trial["verdict"]["reasons"]}
+    return ", ".join(sorted(reasons) or series["result"]["reasons"])
+
+
+def _refuse_staging(*projects: LoadedProject) -> None:
+    if any(project.manifest.target.mode == "staging" for project in projects):
+        raise ValueError("staging supports check and replay only: comparing repeated trials needs a "
+                         "managed target, because Duress cannot reset remote state")
+
+
 def _validate_reduction(original: Scenario, reduced: Scenario):
     if (reduced.context != original.context or reduced.delivery_policy != original.delivery_policy
             or reduced.acknowledgements != original.acknowledgements or reduced.ack_delivery_id != original.ack_delivery_id
@@ -163,6 +178,7 @@ async def verify(config: Path, candidate_config: Path, payload: dict[str, Any], 
     from .storage import ProjectStore
     control, candidate = load_project(config), load_project(candidate_config)
     try:
+        _refuse_staging(control, candidate)
         scenario = preflight(payload, control)
         candidate_scenario = preflight(payload, candidate)
     except ValueError as exc:
@@ -179,11 +195,15 @@ async def verify(config: Path, candidate_config: Path, payload: dict[str, Any], 
     n = candidate_size(rate)
     if valid < policy.required_valid or rate < p0/2 or not n:
         record["reason"] = "control_not_reestablished_or_sample_budget_insufficient"
+        if valid < policy.required_valid:
+            record["reason"] += ": " + _undecided(baseline)
     else:
         sample = await run_series(candidate, candidate_scenario, store.home, verify_candidate_policy(n))
         record.update(candidate=sample, required_candidate_trials=n,
             outcome="NOT_VERIFIED" if sample["result"]["fail"] else "VERIFIED" if sample["result"]["status"] == "PASS" else "INCONCLUSIVE",
             claim="Bounded empirical result for this reproducer and observed control rate; no universal correctness claim.")
+        if record["outcome"] == "INCONCLUSIVE":
+            record["reason"] = "candidate_inconclusive: " + _undecided(sample)
     store.save("operations", record)
     return record
 
@@ -193,6 +213,7 @@ async def reduce(config: Path, payload: dict[str, Any], *, home: Path | None = N
     from .storage import ProjectStore
     project = load_project(config)
     try:
+        _refuse_staging(project)
         original = preflight(payload, project)
     except ValueError as exc:
         return {"outcome":"REJECTED","reason":str(exc),"executed":False}
@@ -225,5 +246,8 @@ async def reduce(config: Path, payload: dict[str, Any], *, home: Path | None = N
                 return record
     record = {"outcome":"NOT_REDUCED","original_dna_id":payload["dna_id"],"candidates":candidates,
               "reason":"No removal preserved concurrency, semantics and independently reproduced signature."}
+    if candidates and all(item["result"]["status"] == "INCONCLUSIVE" for item in candidates):
+        # Nothing was measured, for example because the application never started.
+        record.update(outcome="INCONCLUSIVE", reason="candidates_inconclusive: " + _undecided(candidates[0]))
     store.save("operations", record)
     return record

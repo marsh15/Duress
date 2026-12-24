@@ -21,7 +21,7 @@
     <tr><th scope="row">Contract</th><td><code>{{ record.contract_id }}@{{ record.contract_version }}</code></td></tr>
     <tr><th scope="row">Outcome</th><td><strong>{{ record.verdict }}</strong></td></tr>
     <tr><th scope="row">Scenarios</th><td>{{ record.scenarios|length }}</td></tr>
-    <tr><th scope="row">Failure DNA</th><td>{% if record.dna %}{% for dna_id in record.dna %}<a href="/api/projects/{{ project.project }}/dna/{{ dna_id }}/download">{{ dna_id }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}No signed failure artifact was produced.{% endif %}</td></tr>
+    <tr><th scope="row">Failure DNA</th><td>{% if record.dna %}{% for dna_id in record.dna %}<a href="/api/projects/{{ project.project }}/dna/{{ dna_id }}/download">{{ dna_id }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}No signed failure artifact was produced.{% endif %}{% for scenario in record.scenarios if scenario.dna_error %}<br>{{ scenario.scenario_id }}: {{ scenario.dna_error }}{% endfor %}</td></tr>
   </tbody></table></div>
 </section>
 
@@ -42,7 +42,7 @@
     {{ attempt_view(trial.execution.attempts) }}
     <h4>Delivery attempts</h4>
     {% if trial.execution.attempts %}<div class="table-wrap" tabindex="0"><table class="data-table"><caption class="visually-hidden">External delivery attempts</caption><thead><tr><th scope="col">Delivery</th><th scope="col">Attempt</th><th scope="col">Outcome</th><th scope="col">HTTP status</th><th scope="col">Duration</th></tr></thead><tbody>
-      {% for attempt in trial.execution.attempts %}<tr><th scope="row">{{ attempt.delivery_id }}</th><td>{{ attempt.attempt }}</td><td>{{ attempt.outcome }}</td><td>{{ attempt.status_code|default('—') }}</td><td>{{ attempt.duration_ms|default('—') }} ms</td></tr>{% endfor %}
+      {% for attempt in trial.execution.attempts %}<tr><th scope="row">{{ attempt.delivery_id }}</th><td>{{ attempt.attempt }}</td><td>{{ attempt.outcome }}</td><td>{{ attempt.status_code|default('—', true) }}</td><td>{% if attempt.started_s is number and attempt.ended_s is number %}{{ ((attempt.ended_s - attempt.started_s) * 1000)|round(1) }} ms{% else %}—{% endif %}</td></tr>{% endfor %}
     </tbody></table></div>{% else %}<p class="empty-note">No delivery attempts were recorded.</p>{% endif %}
     <h4>Observed business state</h4>
     {{ state_diff(trial.before, trial.after) }}
@@ -68,13 +68,17 @@
 
 {% else %}
 {% set op = operation.payload %}
+{% set result = op.result|default({}, true) %}
+{% set outcome = result.outcome or result.verdict or result.configuration %}
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Workbench</a><span aria-hidden="true">/</span><a href="/projects">External projects</a><span aria-hidden="true">/</span><a href="/projects/{{ project.project }}">{{ project.project }}</a><span aria-hidden="true">/</span><span>Operation</span></nav>
 <header class="page-heading investigation-heading"><div><h1>{{ op.operation|title }}</h1><p class="page-meta">Saved external operation · {{ op.status }}</p><p class="heading-detail"><code>{{ op.operation_id }}</code> · {{ op.project }}</p></div><a class="button button-secondary" href="/projects/{{ project.project }}">Back to project</a></header>
 <section class="content-section" aria-labelledby="operation-details-title"{% if op.status in ['queued', 'running'] %} data-external-poll="/api/projects/{{ project.project }}/operations/{{ op.operation_id }}"{% endif %}><div class="section-heading compact-heading"><h2 id="operation-details-title">Operation details</h2><a href="/api/projects/{{ project.project }}/operations/{{ op.operation_id }}">Poll JSON</a></div>
-  <div class="table-wrap" tabindex="0"><table class="data-table"><caption class="visually-hidden">Saved operation status</caption><tbody><tr><th scope="row">Status</th><td>{{ op.status }}</td></tr><tr><th scope="row">Operation</th><td>{{ op.operation }}</td></tr><tr><th scope="row">Project</th><td>{{ op.project }}</td></tr>{% if op.scenario_id %}<tr><th scope="row">Scenario</th><td>{{ op.scenario_id }}</td></tr>{% endif %}{% if op.candidate_project %}<tr><th scope="row">Candidate project</th><td>{{ op.candidate_project }}</td></tr>{% endif %}{% if op.error %}<tr><th scope="row">Issue</th><td>{{ op.error }}</td></tr>{% endif %}</tbody></table></div>
+  <div class="table-wrap" tabindex="0"><table class="data-table"><caption class="visually-hidden">Saved operation status</caption><tbody>{% if outcome %}<tr><th scope="row">Outcome</th><td><strong>{{ outcome|replace('_', ' ') }}</strong></td></tr>{% endif %}<tr><th scope="row">Status</th><td>{{ op.status }}</td></tr><tr><th scope="row">Operation</th><td>{{ op.operation }}</td></tr><tr><th scope="row">Project</th><td>{{ op.project }}</td></tr>{% if op.scenario_id %}<tr><th scope="row">Scenario</th><td>{{ op.scenario_id }}</td></tr>{% endif %}{% if op.candidate_project %}<tr><th scope="row">Candidate project</th><td>{{ op.candidate_project }}</td></tr>{% endif %}{% if op.error %}<tr><th scope="row">Issue</th><td>{{ op.error }}</td></tr>{% endif %}</tbody></table></div>
   {% if op.investigation_id %}<p><a class="button button-primary" href="/projects/{{ project.project }}/investigations/{{ op.investigation_id }}">Open investigation evidence</a></p>{% endif %}
   {% if op.reduced_dna_id %}<p><a href="/api/projects/{{ project.project }}/dna/{{ op.reduced_dna_id }}/download">Download reduced Failure DNA</a></p>{% endif %}
-  {% if op.result %}<h3>Result</h3><pre>{{ op.result|tojson(indent=2) }}</pre>{% elif op.status in ['queued', 'running'] %}<p id="external-poll-message" role="status">This operation is still running. This page checks its saved status and refreshes when execution ends.</p>{% endif %}
+  {% if op.result %}{% if result.reason %}<p><strong>Reason:</strong> {{ result.reason|replace('_', ' ') }}</p>{% endif %}
+  {% for label, series in [('Trials', result.result), ('Control', result.control), ('Candidate', result.candidate)] if series and series.result is mapping %}<p><strong>{{ label }}:</strong> {{ series.result.valid }} valid, {{ series.result.fail }} failed, {{ series.result.inconclusive }} inconclusive</p>{% endfor %}
+  <details class="artifact-json"><summary>Inspect complete operation result</summary><pre tabindex="0">{{ op.result|tojson(indent=2) }}</pre></details>{% elif op.status in ['queued', 'running'] %}<p id="external-poll-message" role="status">This operation is still running. This page checks its saved status and refreshes when execution ends.</p>{% endif %}
 </section>
 {% endif %}
 {% endblock %}

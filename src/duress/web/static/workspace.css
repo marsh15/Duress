@@ -113,7 +113,7 @@ button:disabled { color: var(--text-muted); background: var(--bg-elevated); bord
 .metric-confirm strong { color: var(--text-primary); }
 .recorded-label { color: var(--text-secondary); background: var(--bg-elevated); border-color: var(--border-subtle); font-size: 11px; white-space: normal; }
 .history-record { gap: 20px; padding: 18px 20px; }
-.history-record h3 { font-size: 14px; }
+.history-record h3 { font-size: 14px; overflow-wrap: anywhere; }
 .history-record p, .history-record-stats span, .record-list-stat { font-size: 12px; }
 .history-open, .record-list-open, .dna-library-actions a { font-size: 12px; }
 .history-record:hover, .dna-library-row:hover, .record-list-row:hover { border-color: var(--border-strong); background: var(--bg-elevated); }

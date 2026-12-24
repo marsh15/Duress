@@ -71,17 +71,36 @@ expected_status = {first="2xx", again="2xx"}
 # Context declares expected effects, required transitions and scope; see CONTRACT.md.
 ```
 
-`project` is a lowercase local storage identifier. More than one project is supported; candidate projects may use a different project id while sharing identical contract/fixtures/delivery semantics. Managed targets have no configured URL: Duress chooses an ephemeral loopback port. `env` contains non-secret constants; `env_refs` resolves named environment variables. Reserved runtime variables cannot be overridden. Sensitive fields and literal authentication headers are refused; use references.
+`project` is a lowercase local storage identifier. More than one project is supported; candidate projects may use a different project id while sharing identical contract/fixtures/delivery semantics. Managed targets have no configured URL: Duress chooses an ephemeral loopback port. `env` contains non-secret constants; `env_refs` resolves named environment variables. Reserved runtime variables cannot be overridden. Sensitive fields and literal authentication headers are refused; use references. Because saved evidence is redacted by field name, a delivery, entity, event or header whose name looks like a credential (`authorization`, `access_token`) is also refused before a run; give the entity another name and keep the table name in `table`. Values of `env_refs` are replaced wherever they appear in evidence, except values of three characters or fewer. Put non-secret settings in `env`: if the value of a reference also occurs in the fixtures, a failure is still reported but its Failure DNA is not exported (`dna_error`).
 
 SQLite uses `adapter="sqlite@1"` and a fresh database file, with no DSN. PostgreSQL requires `isolated_test_database=true` and an explicit `database_ref`. Use a dedicated test database, never production. The application initializes a fresh `duress_<trial>` schema; the observer reads only declared tables/columns through a repeatable read-only transaction. A separate SELECT-only login is supported through `observer_ref`; grant it usage/select privileges on trial schemas during your trusted init operation. Schema cleanup uses only Duress-generated schema identifiers after confirmed process termination. A failed cleanup makes the trial inconclusive and retains a diagnostic.
 
 The seed file is application-owned JSON. `events_file` independently supplies `{"events":{"name":{"payload":{...}}}}`; omit it only when the application fixture itself also contains that event mapping. An event may use `raw_json` instead of `payload` to preserve exact UTF-8 bytes, whitespace and newlines. Credential-like fixture fields, including inside raw JSON, and credential-like observation columns are rejected before execution. Returned/CI records are redacted before export as well as before persistence. `headers` contains literal non-secret HTTP headers; `header_refs` supplies complete secret header values. HMAC-SHA256 signs exact raw bytes with a new managed secret each trial. Signatures are regenerated for retries.
 
+## What the application under test must do
+
+- **Initialize within five seconds.** `init` creates a fresh database or schema for every trial and must exit 0. A slow migration makes every trial INCONCLUSIVE with `prepare_timeout`; prepare a template database or a schema dump that loads quickly.
+- **Become ready within ten seconds.** `GET <readiness_path>` must return status 200 and a JSON object whose `instance` equals `DURESS_INSTANCE`. Any other reply means not ready (`target_unavailable`).
+- **Handle SIGTERM by finishing in-flight work and exiting 0** within ten seconds. A process that the signal kills, or that exits with another code, cannot show that its writes completed, so the trial is INCONCLUSIVE with `settlement:crashed` (or `settlement:forced` after the timeout). Check this first when every trial is INCONCLUSIVE: `python -m uvicorn` drains correctly but then ends itself with the same signal (exit status 143), and a server without a handler is simply killed. For uvicorn, start the application from a small script:
+
+  ```python
+  import os, signal, sys, uvicorn
+
+  signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # uvicorn drains, then runs this
+  uvicorn.run("myapp:app", host=os.environ["DURESS_HOST"], port=int(os.environ["DURESS_PORT"]))
+  ```
+
+- **Listen on `DURESS_HOST`:`DURESS_PORT`** and use `DURESS_DB` (and `DURESS_SCHEMA` for PostgreSQL). `DURESS_SECRET` verifies the signatures and `DURESS_FIXTURES` names the seed file.
+
+These limits are fixed. On a heavily loaded machine they can turn a correct application INCONCLUSIVE, never PASS or FAIL. The reason is printed and saved with each trial.
+
 ## Scenario and contract semantics
 
 Each delivery has `id`, `fixture`, `event_id`, optional `attempt_timeout_ms`, `max_attempts`, and `invalid_signature`. Every delivery appears exactly once in `steps`; deliveries in one step share a release gate. Steps may declare `delay_before_ms`. `delivery_policy` declares `attempt_timeout_ms`, `max_attempts`, `retry_on` (`timeout`, `connect_error`, `response`, `cancelled`) and `backoff_ms`. Retry-on-response applies to any HTTP response. `expected_status` evaluates the **terminal received response** per delivery. Missing required responses remain inconclusive.
 
-`require_overlap` requires measured request interval overlap for concurrent groups; it does not establish a server-side critical-section rendezvous. `require_retry` requires an actual second attempt. `settle_ms` is a bounded post-delivery wait (0–2000ms); only the subsequent verified process drain establishes managed settlement. Test-only application delay controls are declared fixture data and labelled separately from normal processing.
+Every declaration must be checked. `expected_effects`, `required_transitions`, `scopes` and `acknowledgements` are refused when the contract has no invariant that reads them, because they could never fail.
+
+`require_overlap` requires measured request interval overlap for concurrent groups, and is refused when no step has at least two deliveries; it does not establish a server-side critical-section rendezvous. `require_retry` requires an actual second attempt. `settle_ms` is a bounded post-delivery wait (0–2000ms); only the subsequent verified process drain establishes managed settlement. Test-only application delay controls are declared fixture data and labelled separately from normal processing.
 
 `acknowledgements` maps a **delivery id** to `{intent, entity, match}`. It consumes that delivery's actual responses, including responses before a retry. Another delivery's 2xx cannot supply its evidence. Effects are compared across the declared scenario's independently observed before/final state; the result does not claim causal attribution to one concurrent handler. `create` means an effect became present within this scenario, not one new write for every 2xx. `duplicate` requires an existing unchanged effect. A non-success acknowledgement makes no success-effect claim; expected-effect and response checks still run. Legacy `context.acknowledgement` requires `ack_delivery_id` when more than one delivery exists. See [CONTRACT.md](CONTRACT.md) for all seven invariant families and typed context.
 
@@ -91,7 +110,11 @@ Bounds preserve the existing execution envelope: 10 deliveries, groups of at mos
 
 Staging declares `mode="staging"`, a `base_url` containing an exact origin, matching `allowed_origins`, and `staging_authorized=true`. It cannot declare init/serve commands. It requires independently observed PostgreSQL and local secret references for signing. Redirects are not followed. Staging authorization is a declaration by the local operator, not an inference of ownership.
 
-The staging adapter records before/final state and real delivery attempts. Without a configured quiescence probe it always returns INCONCLUSIVE (`staging_quiescence_unverified`), because remote writer quiescence is unverified. A successful HTTP response is never treated as process termination or as quiescence. Do not interpret this workflow as verified managed execution or portable staging replay. Managed local targets provide the stronger acceptance path.
+The staging adapter records before/final state and real delivery attempts. Without a configured quiescence probe it always returns INCONCLUSIVE (`staging_quiescence_unverified`), because remote writer quiescence is unverified. A successful HTTP response is never treated as process termination or as quiescence. Duress sends no event when it cannot read the baseline or a declared table or column is missing (`baseline_unavailable`).
+
+**Duress cannot reset a remote database, so a staging scenario runs exactly one trial.** Repeating it would resend the same events to state the first trial had changed. The same applies between runs and between scenarios of one run: reset or reseed the staging data before each `check`, and give scenarios separate events and entities. A `check` against leftover state reports what it sees, for example an expected effect that was already there. `verify-fix` and `reduce` compare repeated trials, so they are REJECTED for staging targets. `replay` runs one trial after the baseline schema check and also needs reset data.
+
+Do not interpret this workflow as verified managed execution or portable staging replay. Managed local targets provide the stronger acceptance path.
 
 ### Opt-in quiescence probe
 
@@ -132,7 +155,7 @@ duress project-store --config duress.toml --action cleanup --retain-days 30
 duress project-store --config duress.toml --action export --destination project-export.json
 ```
 
-The local workbench reconciles orphaned queued/running records when it starts using the owner PID and process start time. For external orphan recovery, run `duress project-store ... --action reconcile`, then `DURESS_HOME=/absolute/project/store/home duress sweep`. Sweep preserves groups with live supervisors and reaps identifiable abandoned groups. Legacy pidfiles lack supervisor identity, so stop any Duress process from an older build that shares the workspace before sweeping. Imports require an explicit source and destination and preserve project identity and record integrity. Runtime project registration stays local.
+The local workbench reconciles orphaned queued/running records when it starts using the owner PID and process start time. Ctrl-C, `SIGTERM` and a closed terminal cancel a run cleanly: the application is stopped and its directory and schema are removed. This applies to CLI commands and to `duress serve`. Send the signal once and wait: a third signal can interrupt the cleanup itself. After that, `SIGKILL` or a power failure, nothing has run the cleanup. For external orphan recovery, run `duress project-store ... --action reconcile`, then `DURESS_HOME=/absolute/project/store/home duress sweep`. Sweep stops leftover processes only. When no Duress run is active, delete leftover `duress-t*` directories in the project store and drop leftover `duress_t*` schemas in the test database by hand. Sweep preserves groups with live supervisors and reaps identifiable abandoned groups. Legacy pidfiles lack supervisor identity, so stop any Duress process from an older build that shares the workspace before sweeping. Imports require an explicit source and destination and preserve project identity and record integrity. Runtime project registration stays local.
 
 The web workbench at `/projects` displays registered projects and real saved evidence. Registration/configuration remains a local CLI operation. Execution routes require loopback client/Host, same-origin browser requests, existing token authorization when configured, operation admission and quotas; hosted mode rejects execution. Local state reads also require loopback. This is a single-user local tool, not multi-tenant hosted SaaS. See [WEB.md](WEB.md), [STORAGE.md](STORAGE.md) and [CI.md](CI.md).
 

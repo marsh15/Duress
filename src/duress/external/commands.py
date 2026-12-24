@@ -7,6 +7,7 @@ from pathlib import Path
 import typer
 
 from .manifest import load_project
+from .reporting import check_destinations, explain, export_run
 from .storage import ProjectStore, register_project
 
 
@@ -25,22 +26,26 @@ def emit(value, json_output=True):
         typer.echo(json.dumps(value,indent=2))
     elif isinstance(value,dict):
         typer.echo(f"{value.get('project','Duress')}  {value.get('outcome',value.get('verdict',value.get('configuration','')))}")
-        for key in ("target_id","contract","mode","adapter","observer","readiness"):
+        for key in ("target_id","contract","mode","adapter","observer","readiness","config_path"):
             if key in value:
                 typer.echo(f"{key:<12} {value[key]}")
         if value.get("reason"):
             typer.echo(value["reason"])
+        for name,series in (("trials",value.get("result")),("control",value.get("control")),("candidate",value.get("candidate"))):
+            counts=series.get("result") if isinstance(series,dict) else None
+            if isinstance(counts,dict) and "valid" in counts:
+                typer.echo(f"{name:<12} valid={counts['valid']} fail={counts['fail']} inconclusive={counts['inconclusive']}")
         for item in value.get("scenarios",[]):
             if isinstance(item,dict):
                 typer.echo(f"  {item['scenario_id']}: {item['result']['status']}")
-                for trial in item.get("trials",[])[:1]:
-                    for result in trial["invariants"]:
-                        if result["status"] != "satisfied":
-                            typer.echo(f"    {result['id']}: {result['reason']} {result['identities']}")
+                for line in explain(item):
+                    typer.echo(f"    {line}")
             else:
                 typer.echo(f"  scenario: {item}")
         if value.get("dna"):
-            typer.echo("Failure DNA: " + ", ".join(value["dna"]))
+            # An investigation lists ids; a reduction returns the new artifact itself.
+            dna = value["dna"]
+            typer.echo("Failure DNA: " + (dna["dna_id"] if isinstance(dna,dict) else ", ".join(dna)))
     else:
         typer.echo(json.dumps(value,indent=2))
 
@@ -50,7 +55,12 @@ def payload(config: Path, identifier: str):
         path=Path(identifier)
         if path.stat().st_size>2_000_000:
             raise ValueError("artifact exceeds 2MB")
-        return json.loads(path.read_text())
+        try:
+            return json.loads(path.read_text())
+        except ValueError as exc:
+            raise ValueError(f"artifact {path} is not valid JSON: {exc}") from None
+    if Path(identifier).name!=identifier or identifier.endswith(".json"):
+        raise ValueError(f"artifact file not found: {identifier}")
     project=load_project(config)
     return ProjectStore(project.manifest.duress.project).load("dna",identifier)["payload"]
 
@@ -101,14 +111,18 @@ def install(app: typer.Typer, dna_app: typer.Typer):
               json_output: bool=typer.Option(False,"--json")):
         """CI gate: 0 PASS, 1 FAIL, 2 INCONCLUSIVE, 3 configuration/operational error."""
         from .services import investigate
-        from .reporting import export_run
         try:
+            check_destinations(output,junit_path,directory=artifacts)
             result=asyncio.run(investigate(config,scenario_id=scenario))
-            export_run(result,output=output,junit_path=junit_path,artifacts=artifacts,config=config)
         except (ValueError,OSError,ImportError) as exc:
             emit({"outcome":"ERROR","reason":str(exc)},json_output)
             raise typer.Exit(3) from None
-        emit(result,json_output)
+        # Files first: they must exist even when nobody reads the terminal.
+        with config_errors():
+            try:
+                export_run(result,output=output,junit_path=junit_path,artifacts=artifacts,config=config)
+            finally:
+                emit(result,json_output)
         raise typer.Exit({"PASS":0,"FAIL":1,"INCONCLUSIVE":2}[result["verdict"]])
 
     @dna_app.command("export")

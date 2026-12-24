@@ -524,7 +524,8 @@ def list_dna(home: Path) -> list[dict[str, Any]]:
             payload = load_dna_payload(home, path.stem)
         except FileNotFoundError:
             continue
-        if not isinstance(payload.get("reproducer"), dict) or any(
+        reproducer = payload.get("reproducer")
+        if not isinstance(reproducer, dict) or not isinstance(reproducer.get("failure_signature"), dict) or any(
             key in payload and not isinstance(payload[key], dict)
             for key in ("characterization", "provenance_scenario", "provenance")
         ):

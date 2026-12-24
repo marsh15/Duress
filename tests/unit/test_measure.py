@@ -86,7 +86,7 @@ def test_empty_redirected_history_is_rebuilt_without_workspace_writes(tmp_path: 
     (root / "scripts" / "m0_evidence.py").write_text(
         "from pathlib import Path\n"
         "def render():\n"
-        "    target = ROOT / 'docs' / 'EVIDENCE.md'\n"
+        "    target = ROOT / '.duress' / 'm0-evidence.md'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
         "    target.write_text('# Rebuilt historical evidence\\n')\n"
     )
@@ -98,7 +98,7 @@ def test_empty_redirected_history_is_rebuilt_without_workspace_writes(tmp_path: 
     monkeypatch.setattr(measure, "HISTORICAL_EVIDENCE", historical)
 
     assert measure.historical_document() == "# Rebuilt historical evidence\n"
-    assert not (root / "docs" / "EVIDENCE.md").exists()
+    assert not (root / ".duress").exists()
 
 
 def test_custom_pytest_suite_requires_a_path_and_owns_junit_argument():

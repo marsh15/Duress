@@ -73,6 +73,8 @@
       item.addEventListener('click', () => {
         if (target.startsWith('theme:')) { preference.value = target.slice(6); window.duressAppearance(preference.value); }
         if (target.startsWith('copy:')) copy(target.slice(5), 'Artifact ID copied');
+        // A same-page link does not reload, so the mobile drawer must be closed here.
+        if (!special && document.body.classList.contains('nav-open')) setNavigation(false);
         closeCommands();
       });
       results.append(item);
@@ -267,7 +269,7 @@
     row('Access', health.token_required ? 'Token required for protected actions' : 'Server access policy applies');
     if (health.hosted) {
       document.querySelectorAll('a[href="/projects"]').forEach(link => {
-        if (link.classList.contains('nav-item')) link.hidden = true;
+        if (link.classList.contains('nav-item') || location.pathname === '/guide') link.hidden = true;
         else { link.href = '/guide'; if (link.id === 'workspace-project-link') link.textContent = 'Local project setup guide →'; }
       });
       return;
@@ -310,6 +312,8 @@
   const controller = new AbortController();
   let timer;
   window.addEventListener('pagehide', () => { clearTimeout(timer); controller.abort(); }, {once: true});
+  // Back can restore this page after its polling was stopped; read the saved status again.
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   const poll = async () => {
     try {
       const response = await fetch(region.dataset.externalPoll, {signal: controller.signal});

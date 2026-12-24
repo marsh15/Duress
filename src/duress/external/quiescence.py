@@ -60,7 +60,7 @@ async def _attest(client: httpx.AsyncClient, url: str, headers: dict[str, str]) 
         return False, "quiescence_unreachable"
     try:
         body = json.loads(content)
-    except ValueError:
+    except (ValueError, RecursionError):
         return False, "quiescence_not_attested"
     # Strict shape check: exactly two keys, a real boolean and the echoed nonce.
     if (isinstance(body, dict) and set(body) == {"quiescent", "nonce"}

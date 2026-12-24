@@ -54,7 +54,7 @@ schema_version = 1
 project = "{project}"
 
 [target]
-id = "{project}-local"
+id = "{project[:58]}-local"
 mode = "managed"
 cwd = "."
 init = ["python", "app.py", "init"]

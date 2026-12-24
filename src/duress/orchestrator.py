@@ -457,7 +457,7 @@ async def _investigate(
             counts[key] = (fails, result)
     ordered = sorted(counts.items(), key=lambda item: (-item[1][0], item[0]))
     characterize = limits_module.POLICIES["characterize"]
-    for key, (_, result) in ordered[:MAX_DNA_SIGNATURES]:
+    for key, (fails, result) in ordered[:MAX_DNA_SIGNATURES]:
         signature = result.result.signature
         assert signature is not None
         confirming = [
@@ -473,7 +473,7 @@ async def _investigate(
         finding = {
             "signature": canonical_dict(signature),
             "scenario_id": result.scenario_id,
-            "fail": result.result.fail,
+            "fail": fails,
             "valid": result.result.valid,
             "hypothesis_ids": confirming,
             "dna_id": None,

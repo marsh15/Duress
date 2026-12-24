@@ -167,9 +167,11 @@ class ExternalSupervisor(TrialSupervisor):
                 self._check_processes()
                 try:
                     response = await client.get(self.base_url + self.project.manifest.target.readiness_path)
-                    if response.status_code == 200 and response.json().get("instance") == self.trial_id:
-                        return True
-                except (httpx.HTTPError, ValueError):
+                    if response.status_code == 200:
+                        body = response.json()
+                        if isinstance(body, dict) and body.get("instance") == self.trial_id:
+                            return True
+                except (httpx.HTTPError, ValueError, RecursionError):
                     pass
                 await asyncio.sleep(.02)
         return False
@@ -213,7 +215,8 @@ class ExternalSupervisor(TrialSupervisor):
     def request(self, delivery, attempt):
         spec = self.project.manifest.delivery
         body = self.project.payloads[delivery.fixture]
-        headers = {"Content-Type": "application/json", **spec.headers,
+        configured = {name.lower() for name in [*spec.headers, *spec.header_refs]}
+        headers = {**({} if "content-type" in configured else {"Content-Type": "application/json"}), **spec.headers,
                    **{name: self.project.resolve(ref) for name, ref in spec.header_refs.items()},
                    spec.event_id_header: delivery.event_id}
         if spec.signature == "hmac-sha256":

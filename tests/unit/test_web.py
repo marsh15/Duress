@@ -318,7 +318,7 @@ def test_pages_cover_targets_history_dna_library_and_saved_operation(tmp_path: P
     assert "bind to 127.0.0.1" in targets.text
     history = client.get("/investigations")
     assert history.status_code == 200
-    assert "run-01" in history.text or "showcase" in history.text
+    assert "run-01" in history.text
 
     library = client.get("/dna")
     assert library.status_code == 200
@@ -344,6 +344,26 @@ def test_pages_cover_targets_history_dna_library_and_saved_operation(tmp_path: P
     assert "Historical statement from the operation response." in result.text
     assert "<h1>Verified</h1>" in result.text
     assert "same signature failures" in result.text
+    assert 'href="/dna/dna-001">Open source DNA' in result.text
+    # A result stays reachable from the artifact it belongs to.
+    assert 'href="/operations/op-001"' in client.get("/dna/dna-001").text
+
+
+def test_an_imported_replay_does_not_link_to_a_page_that_does_not_exist(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    operation = {"operation_id": "op-002", "kind": "import_replay", "created_at": "", "dna_id": "submitted",
+                 "payload": {"outcome": {"outcome": "REJECTED", "reason": "invalid"}}}
+    (tmp_path / ".duress" / "operations" / "op-002.json").write_text(json.dumps(operation))
+    page = client.get("/operations/op-002")
+    assert page.status_code == 200
+    assert "Open source DNA" not in page.text
+
+
+def test_reports_embed_every_font_they_reference(tmp_path: Path) -> None:
+    report = render_report(_investigation())
+    assert "url('fonts/" not in report
+    assert report.count("data:font/woff2;base64,") == 5
+    assert report.count("SIL OPEN FONT LICENSE") >= 2
 
 
 def test_real_m2_showcase_stays_aggregate_and_historical(tmp_path: Path) -> None:
@@ -474,3 +494,25 @@ def test_home_shows_retained_findings_without_relying_on_index_summary(tmp_path:
     assert 'href="/investigations/run-01#findings-title"' in response.text
     assert "INV-1@1 · duplicate_fulfilment" in response.text
     assert "No executed failure findings retained" not in response.text
+
+
+def test_dna_page_compares_the_schedules_from_the_stored_reduction_pointer(tmp_path: Path) -> None:
+    """The stored original names the reduced artifact by id; it never embeds it."""
+    client = _client(tmp_path, showcase=False)
+    original = _dna()
+    schedule = original["reduction"]["reduced_document"]["reproducer"]["schedule"]
+    reduced = {**_dna(), "dna_id": "dna-smaller", "reduction": None}
+    reduced["reproducer"] = {**reduced["reproducer"], "schedule": schedule}
+    original["reduction"] = {
+        "role": "original", "reduction_id": "red-001", "outcome": "REDUCED", "claim": "1-minimal",
+        "reduced_dna_id": "dna-smaller", "primary_dna_id": "dna-smaller",
+    }
+    for document in (original, reduced):
+        (tmp_path / ".duress/dna" / f"{document['dna_id']}.json").write_text(json.dumps(document))
+    page = client.get("/dna/dna-001").text
+    assert "<strong>3 deliveries</strong><p>d1 · d2 · d3</p>" in page
+    assert "<strong>2 deliveries</strong><p>d1 · d2</p>" in page
+    assert '<a href="/dna/dna-smaller">Open accepted primary DNA' in page
+
+    (tmp_path / ".duress/dna/dna-smaller.json").unlink()
+    assert "Candidate artifact <code>dna-smaller</code>" in client.get("/dna/dna-001").text

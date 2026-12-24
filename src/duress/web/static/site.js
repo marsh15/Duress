@@ -197,7 +197,7 @@
       addTargetOptions(byId("import-target"), targets, "razorpay-vulnerable");
       renderTargets(targets);
     } catch (_) {
-      renderTargets([]);
+      listUnavailable("target-registry-list", "Target profiles");
     }
 
     if (byId("investigation-history")) {

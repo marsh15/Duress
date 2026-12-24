@@ -9,10 +9,10 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project
 
 COPY . .
-RUN uv sync --frozen && chmod +x scripts/*.sh
+RUN uv sync --frozen --no-dev && chmod +x scripts/*.sh
 
 # The service and its managed targets run without root. The application tree
 # stays root-owned and read-only to that user; runtime data lives in /tmp.

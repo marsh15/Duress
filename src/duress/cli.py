@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import signal
 import sys
 from contextlib import contextmanager
 from pathlib import Path
@@ -21,12 +22,13 @@ from .services import (
     Workspace,
     build_dna,
     dna_index,
-    load_dna_document,
+    dna_target_id,
     replay,
+    replay_payload,
     run_target_scenario,
     verify_fix,
 )
-from .store import sweep
+from .store import load_dna_payload, sweep
 
 app = typer.Typer(
     add_completion=False,
@@ -205,13 +207,13 @@ def dna_list_command(json_output: bool = typer.Option(False, "--json"),
         key = f"{signature.get('check')}/{signature.get('kind')}"
         typer.echo(
             f"{str(item.get('dna_id')):<20}{key:<44}{str(item.get('p0')):<8}"
-            f"{'yes' if item.get('reduction') else 'no'}"
+            f"{'yes' if (item.get('reduction') or {}).get('outcome') == 'REDUCED' else 'no'}"
         )
 
 
 @app.command("replay")
 def replay_command(
-    dna: str = typer.Argument(..., help="DNA id"),
+    dna: str = typer.Argument(..., help="DNA id, or a downloaded DNA JSON file"),
     target: str | None = typer.Option(None, "--target", help="target id (default: from DNA)"),
     policy: str = typer.Option("replay", "--policy"),
     json_output: bool = typer.Option(False, "--json"),
@@ -222,15 +224,22 @@ def replay_command(
         _external_operation("replay",config,dna,json_output=json_output)
         return
     workspace = _workspace()
+    submitted = None
     try:
-        document = load_dna_document(workspace, dna)
+        if Path(dna).is_file():
+            with _operational_errors(OSError, ValueError):
+                submitted = json.loads(Path(dna).read_text(encoding="utf-8"))
+                if not isinstance(submitted, dict):
+                    raise ValueError(f"{dna} is not a Failure DNA document")
+        target_id = target or dna_target_id(submitted or load_dna_payload(workspace.home, dna))
     except FileNotFoundError:
         typer.echo(f"error: no DNA {dna!r}", err=True)
         raise typer.Exit(3) from None
-    target_id = target or str(document.provenance.get("target_id") or "razorpay-vulnerable")
     with _operational_errors(KeyError):
         run = asyncio.run(
-            replay(workspace, dna_id=dna, target_id=target_id, policy=policy)
+            replay(workspace, dna_id=dna, target_id=target_id, policy=policy) if submitted is None
+            else replay_payload(workspace, payload=submitted, dna_id=str(submitted.get("dna_id") or "submitted"),
+                                target_id=target_id, policy=policy)
         )
     if json_output:
         typer.echo(json.dumps(run.outcome.model_dump(mode="json"), indent=2))
@@ -326,17 +335,22 @@ def investigate_command(
     """Investigate a target: hypotheses, confirming runs, Failure DNA."""
     if config:
         from .external.services import investigate as investigate_external
-        from .external.commands import emit
-        from .external.reporting import export_run
+        from .external.commands import config_errors, emit
+        from .external.reporting import check_destinations, export_run
         if mode != "exhaustive":
             raise typer.BadParameter("external contracts currently support --mode exhaustive")
         try:
+            check_destinations(output)
             record=asyncio.run(investigate_external(config,scenario_id=scenario))
-            export_run(record,output=output)
         except (ValueError,OSError,ImportError) as exc:
             typer.echo(f"error: {exc}",err=True)
             raise typer.Exit(3) from None
-        emit(record,json_output)
+        # Files first: they must exist even when nobody reads the terminal.
+        with config_errors():
+            try:
+                export_run(record,output=output)
+            finally:
+                emit(record,json_output)
         raise typer.Exit(EXIT_CODES[record["verdict"]])
     if not target:
         raise typer.BadParameter("target is required unless --config is supplied")
@@ -389,6 +403,8 @@ def investigate_command(
             typer.echo(f"reduction {item.get('original_dna_id')}: {item.get('outcome')} {item.get('claim') or item.get('reason') or ''}")
         typer.echo(f"trials        {record.get('trials_used')} / {record.get('trial_cap')}")
         typer.echo(f"verdict       {record.get('verdict')}")
+        for error in record.get("errors") or []:
+            typer.echo(f"error         {error}")
     if record["status"] != "completed":
         raise typer.Exit(2)
     raise typer.Exit(INVESTIGATION_CODES.get(record.get("verdict") or "INCONCLUSIVE", 2))
@@ -410,12 +426,10 @@ def reduce_command(
 
     workspace = _workspace()
     try:
-        load_dna_document(workspace, dna)
+        run = asyncio.run(reduce_dna(workspace, dna_id=dna, target_id=target, black_box=black_box))
     except FileNotFoundError:
         typer.echo(f"error: no DNA {dna!r}", err=True)
         raise typer.Exit(3) from None
-    try:
-        run = asyncio.run(reduce_dna(workspace, dna_id=dna, target_id=target, black_box=black_box))
     except KeyError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(3) from exc
@@ -516,6 +530,12 @@ def serve_command(
 
     from .api import create_app
 
+    # uvicorn shuts down on SIGTERM itself and re-raises it afterwards. It does not
+    # handle SIGHUP, so a closed terminal is passed on as SIGTERM.
+    if signal.getsignal(signal.SIGTERM) is _stop_like_ctrl_c:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    if signal.getsignal(signal.SIGHUP) is _stop_like_ctrl_c:
+        signal.signal(signal.SIGHUP, lambda *_: signal.raise_signal(signal.SIGTERM))
     uvicorn.run(
         create_app(), host=host, port=port, log_level="info",
         forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", ""),
@@ -551,7 +571,8 @@ def report_command(
     except FileNotFoundError:
         typer.echo(f"error: unknown investigation {investigation!r}", err=True)
         raise typer.Exit(3) from None
-    atomic_write_text(output, render_report(record))
+    with _operational_errors(OSError):
+        atomic_write_text(output, render_report(record))
     typer.echo(f"report {output.resolve()}")
 
 
@@ -577,10 +598,57 @@ def _external_operation(action: str, config: Path, dna: str, *, candidate_config
 _install_external_commands(app,dna_app)
 
 
+class _PipeSafeStdout:
+    """Standard output that survives its reader closing early, as in ``duress check | head``.
+
+    Click answers a broken pipe with exit 1, which here would mean FAIL. The rest of
+    the output is discarded instead, and the command keeps its own exit code.
+    """
+
+    def __init__(self, stream: Any) -> None:
+        self._stream = stream
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)
+
+    def write(self, text: str) -> int:
+        self._quietly(self._stream.write, text)
+        return len(text)
+
+    def flush(self) -> None:
+        self._quietly(self._stream.flush)
+
+    def _quietly(self, action: Any, *args: Any) -> None:
+        try:
+            action(*args)
+        except BrokenPipeError:
+            discard = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(discard, self._stream.fileno())
+            os.close(discard)
+
+
+def _stop_like_ctrl_c(signum: int, frame: Any) -> None:
+    signal.raise_signal(signal.SIGINT)
+
+
 def main() -> None:
     """Console entry point. An unhandled error exits 3: Python's default of 1 means FAIL."""
+    # A cancelled CI job sends SIGTERM and a closed terminal sends SIGHUP. Their
+    # default action kills Duress at once and orphans the application under test.
+    # An inherited "ignore" (nohup) is kept, except for SIGINT: a script's background
+    # job starts with it ignored, and asyncio cancels the run only through SIGINT.
+    if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+    for signum in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(signum) is signal.SIG_DFL:
+            signal.signal(signum, _stop_like_ctrl_c)
+    sys.stdout = _PipeSafeStdout(sys.stdout)
     try:
         app()
+    except SystemExit as exc:
+        if exc.code == 130:
+            sys.stderr.write("cancelled\n")
+        raise
     except Exception:
         # Typer installs the hook that prints a readable traceback.
         sys.excepthook(*sys.exc_info())
