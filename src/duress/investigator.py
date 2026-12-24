@@ -430,7 +430,7 @@ def parse_model_output(text: str) -> ModelOutput:
         body = fenced.group(1).strip()
     try:
         data = json.loads(body)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise OutputInvalid(f"not valid JSON: {exc}") from None
     try:
         output = ModelOutput.model_validate(data)
@@ -863,13 +863,15 @@ def template_explanation(results: Sequence[ScenarioResult]) -> str:
         aggregate = result.result
         if aggregate.status == "FAIL":
             signature = aggregate.signature
+            fails = aggregate.fail
             if signature is None:
                 what = "no signature"
             else:
                 roles = ",".join(sorted(signature.roles)) or "-"
                 what = f"{signature.check} {signature.kind} on {roles}"
+                fails = aggregate.signature_counts.get(signature.key, fails)
             lines.append(
-                f"{result.scenario_id} failed: {what} in {aggregate.fail}/{aggregate.valid} valid trials."
+                f"{result.scenario_id} failed: {what} in {fails}/{aggregate.valid} valid trials."
             )
         elif aggregate.status == "PASS":
             passed += 1

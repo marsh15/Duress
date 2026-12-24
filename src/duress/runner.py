@@ -43,6 +43,12 @@ def _planned_attempts(schedule: Schedule) -> int:
     return total
 
 
+def _text_field(body: Any, name: str) -> str | None:
+    """A response field used as evidence. Any JSON is a legal reply, so other types are ignored."""
+    value = body.get(name) if isinstance(body, dict) else None
+    return value if isinstance(value, str) else None
+
+
 async def run_schedule(
     schedule: Schedule,
     *,
@@ -85,26 +91,29 @@ async def run_schedule(
             if request_builder is not None:
                 method, destination, body, headers = request_builder(delivery, attempt)
             try:
-                response = await client.request(
-                    method,
-                    destination,
-                    content=body,
-                    headers=headers,
-                    timeout=httpx.Timeout(timeout_s),
-                )
+                # C3 is a total timeout. httpx applies its own to each read, so a
+                # reply that trickles in would never time out.
+                async with asyncio.timeout(timeout_s):
+                    response = await client.request(
+                        method,
+                        destination,
+                        content=body,
+                        headers=headers,
+                        timeout=httpx.Timeout(timeout_s),
+                    )
                 ended = time.monotonic() - base
                 parsed: dict[str, Any] | None
                 try:
                     parsed = response.json()
-                except ValueError:
+                except (ValueError, RecursionError):
                     parsed = None
                 record = AttemptRecord(
                     delivery_id=delivery.id,
                     attempt=attempt,
                     outcome="response",
                     status_code=response.status_code,
-                    body_status=parsed.get("status") if isinstance(parsed, dict) else None,
-                    body_scope=parsed.get("scope") if isinstance(parsed, dict) else None,
+                    body_status=_text_field(parsed, "status"),
+                    body_scope=_text_field(parsed, "scope"),
                     started_s=started,
                     ended_s=ended,
                 )
@@ -120,7 +129,7 @@ async def run_schedule(
                     ),
                     True,
                 )
-            except httpx.TimeoutException as exc:
+            except (TimeoutError, httpx.TimeoutException) as exc:
                 return (
                     AttemptRecord(
                         delivery_id=delivery.id,

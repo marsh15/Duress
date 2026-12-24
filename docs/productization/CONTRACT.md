@@ -93,8 +93,10 @@ Example:
 Each invariant has a unique stable id, version=1, and discriminating kind.
 
 - unique_by: group final rows by keys; fail above max_count (default 1).
-- reference_exists: each non-null entity.reference must match a declared identity
-  in target_entity.target_key. The target key must be its declared key.
+- reference_exists: each entity.reference must match a declared identity in
+  target_entity.target_key. The target key must be its declared key. A NULL
+  reference resolves to nothing and is a violation, so do not declare this
+  invariant for an optional relationship.
 - expected_effect: scenario context supplies selectors and acceptable
   before/after count deltas.
 - state_transition: compare field across snapshots, reject transitions not
@@ -113,6 +115,23 @@ Each invariant has a unique stable id, version=1, and discriminating kind.
   extra matching row added. A non-success response satisfies this conditional
   check without claiming that no write occurred; expected effects and response
   requirements are evaluated separately.
+
+## How values are compared
+
+Selectors, transitions, scopes and references compare business values, not
+storage types:
+
+- A number equals its text form in the other operand: an INTEGER identity 1
+  matches a TEXT reference "1", and a NUMERIC 10.50 matches "10.5", "10.50" or
+  10.5.
+- true and false match a BOOLEAN column and the 1 and 0 that SQLite stores.
+- Two text values compare exactly, so the ids "1" and "01" are different.
+- Dates and times are compared as the ISO 8601 text the observer records, always
+  with microseconds. A value with a time zone is recorded in UTC with its offset
+  ("2026-01-31T09:30:00.000000+00:00"); a value without one is recorded without
+  ("2026-01-31T09:30:00.000000"). Copy the form from a recorded snapshot.
+
+unique_by groups rows by their recorded values without conversion.
 
 ## Constrained scenario context
 

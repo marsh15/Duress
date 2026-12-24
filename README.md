@@ -25,7 +25,7 @@ The public demo runs on Render Free. Allow around 30 seconds for the first load 
    uv run --locked duress serve --port 8000
    ```
 
-3. Open **http://127.0.0.1:8000**, choose **New investigation**, and select `razorpay-vulnerable` in **Cached** mode. Open the resulting Failure DNA to replay it, verify `razorpay-fixed`, or try a bounded reduction. **Compare fixes** runs S3, S5, and S9 against the vulnerable, naive-fix, and corrected variants.
+3. Open **http://127.0.0.1:8000**, choose **New investigation**, and select `razorpay-vulnerable` in **Cached** mode. Open the resulting Failure DNA to replay it, verify `razorpay-fixed`, or try a bounded reduction. The web API admits three operations per hour by default, so use the CLI below for the full sequence. **Compare fixes** runs S3, S5, and S9 against the vulnerable, naive-fix, and corrected variants.
 
 ```bash
 uv run --locked duress run razorpay-fixed --scenario S1 --json
@@ -68,7 +68,7 @@ Managed applications run in fresh process groups on loopback with isolated test 
 
 ![Duress architecture. CLI and web entry points invoke bundled or external workflows. The dispatcher delivers events to owned targets, read-only observers supply business state to the oracle, and results feed records, Failure DNA, replay, and fix verification.](docs/architecture/duress-architecture.png)
 
-[Editable Excalidraw scene](docs/architecture/duress-architecture.excalidraw) · [SVG export](docs/architecture/duress-architecture.svg) · [Architecture details](docs/ARCHITECTURE.md)
+[Editable Excalidraw scene](docs/architecture/duress-architecture.excalidraw) · [SVG export](docs/architecture/duress-architecture.svg) · [Architecture details](docs/ARCHITECTURE.md) · [Engineering walkthrough](docs/ENGINEERING_WALKTHROUGH.md)
 
 The CLI and FastAPI application delegate to the same bundled and external services. The runner dispatches versioned schedules. The managed supervisor drains and confirms that the target group has exited before reading state. The staging adapter uses remote attestation and PostgreSQL reads. Observers and business invariants establish PASS, FAIL, or INCONCLUSIVE. Model proposals can influence scenario selection in bundled investigations.
 
@@ -102,10 +102,10 @@ The first pytest command is the local unit gate. The broader regression and brow
 
 ```bash
 docker build -t duress:web .
-docker run --rm -p 127.0.0.1:8000:8000 -e DURESS_HOSTED=true duress:web
+docker run --rm -p 127.0.0.1:8000:8000 -e DURESS_HOSTED=true -e DURESS_DEMO_TOKEN=choose-a-token duress:web
 ```
 
-The container listens on `$PORT` (default `8000`). Managed targets stay on loopback inside the container. Hosted mode disables external-project execution and keeps the bundled synthetic workflows available. Use one API worker. Public evidence is served from the demo workspace, which is ephemeral on Render. Export artifacts to retain them. [Render blueprint](render.yaml) · [Public deployment acceptance](docs/archive/release/2026-10-27-public/README.md)
+The container listens on `$PORT` (default `8000`). Managed targets stay on loopback inside the container. Hosted mode disables external-project execution and keeps the bundled synthetic workflows available. Replay, verification, reduction, differential, exhaustive and live runs need the token; without `DURESS_DEMO_TOKEN` a hosted instance refuses them (`503 token_not_configured`, or `401` for investigations) and serves only pages and cached investigations. Use one API worker. Public evidence is served from the demo workspace, which is ephemeral on Render. Export artifacts to retain them. [Render blueprint](render.yaml) · [Public deployment acceptance](docs/archive/release/2026-10-27-public/README.md)
 
 | Setting | Purpose |
 | --- | --- |

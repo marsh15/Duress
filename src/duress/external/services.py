@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import importlib.util
 import os
 import shutil
 import time
@@ -32,7 +33,9 @@ def redact(project: LoadedProject, value: Any, runtime_secret: str | None = None
             *project.manifest.delivery.header_refs.values(),
             project.manifest.delivery.secret_ref, project.manifest.observation.database_ref,
             project.manifest.observation.observer_ref, project.manifest.target.proxy_ref]
-    secrets = [os.environ[r] for r in refs if r and os.environ.get(r)]
+    # A value of up to three characters ("1", "on") protects nothing, and replacing
+    # it everywhere would corrupt ids, digests and signatures in the evidence.
+    secrets = [os.environ[r] for r in refs if r and len(os.environ.get(r, "")) > 3]
     if runtime_secret:
         secrets.append(runtime_secret)
     if isinstance(value, str):
@@ -54,6 +57,9 @@ def precheck(project: LoadedProject):
         if ref in manifest.delivery.header_refs.values() and any(c in value for c in "\r\n"):
             raise ValueError("resolved HTTP header contains a newline")
     if manifest.observation.adapter == "postgresql@1":
+        if importlib.util.find_spec("psycopg") is None:
+            raise ValueError("PostgreSQL support is not installed; install Duress with its postgresql extra, "
+                             'for example: pip install "duress[postgresql] @ file:///path/to/the.whl"')
         project.resolve(manifest.observation.database_ref)
         project.resolve(manifest.observation.observer_ref or manifest.observation.database_ref)
     if manifest.target.mode == "staging":
@@ -198,6 +204,11 @@ class StagingSupervisor(ExternalSupervisor):
                 if not deliver:
                     # An unsettled baseline cannot be measured, so no event is sent.
                     self.observation.harness_errors.append(before_probe.reason)
+            if deliver and not (self.before.available and self.before.valid
+                                and set(self.before.entities) == set(self.project.contract.entities)):
+                # Also a missing table or column: no result could follow from the events.
+                self.observation.harness_errors.append("baseline_unavailable")
+                deliver = False
             if (deliver and self.project.expected_schema is not None
                     and self.before.provenance.get("schema_fingerprint") != self.project.expected_schema):
                 self.observation.harness_errors.append("replay_schema_incompatible")
@@ -233,8 +244,15 @@ class StagingSupervisor(ExternalSupervisor):
             shutil.rmtree(self.workdir, ignore_errors=True)
 
 
+STAGING_POLICY = Policy("staging", 1, 1)
+
+
 async def run_series(project: LoadedProject, scenario: Scenario, home: Path,
                      policy: Policy = POLICIES["explore"]) -> dict[str, Any]:
+    if project.manifest.target.mode == "staging":
+        # Duress cannot reset a remote database. A second trial would resend the
+        # same events to state the first one changed, and measure that instead.
+        policy = STAGING_POLICY
     trials = []
     verdicts = []
     started = time.monotonic()
@@ -277,9 +295,14 @@ async def investigate(config: Path, *, scenario_id: str | None = None,
             result = await run_series(project, scenario, store.home, POLICIES[policy])
             record["scenarios"].append(result)
             if result["result"]["status"] == "FAIL":
-                dna = build_dna(project, scenario, result)
-                store.save("dna", dna, dna["dna_id"])
-                record["dna"].append(dna["dna_id"])
+                try:
+                    dna = build_dna(project, scenario, result)
+                except ValueError as exc:
+                    # The observed failure stands even when no artifact can be exported.
+                    result["dna_error"] = str(exc)
+                else:
+                    store.save("dna", dna, dna["dna_id"])
+                    record["dna"].append(dna["dna_id"])
             store.save("investigations", record, run_id)
         statuses = {s["result"]["status"] for s in record["scenarios"]}
         record["verdict"] = "FAIL" if "FAIL" in statuses else "INCONCLUSIVE" if "INCONCLUSIVE" in statuses else "PASS"

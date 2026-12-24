@@ -131,6 +131,13 @@ def load_dna_document(workspace: Workspace, dna_id: str) -> DnaDocument:
         raise FileNotFoundError(dna_id) from None
 
 
+def dna_target_id(payload: dict[str, Any]) -> str:
+    """The target a stored artifact was recorded on, even when it fails validation."""
+    provenance = payload.get("provenance")
+    recorded = provenance.get("target_id") if isinstance(provenance, dict) else None
+    return str(recorded or "razorpay-vulnerable")
+
+
 def dna_index(workspace: Workspace) -> list[dict[str, Any]]:
     workspace.prepare()
     return list_dna(workspace.home)
@@ -364,7 +371,11 @@ async def _reduce_payload(
         original = load_dna_payload(workspace.home, dna_id)
     except FileNotFoundError:
         original = None
-    if isinstance(original, dict):
+    # Only a run on the DNA's own target describes it, and a later run that found
+    # nothing does not undo an accepted reduction. The record above keeps every run.
+    if isinstance(original, dict) and profile.target_id == dna_target_id(original) and not (
+        run.outcome != "REDUCED" and (original.get("reduction") or {}).get("outcome") == "REDUCED"
+    ):
         if run.black_box is not None:
             original.setdefault("characterization", {})["black_box_rate"] = run.black_box["rate"]
         original["reduction"] = {
@@ -388,10 +399,7 @@ async def reduce_dna(
     reduction_id: str | None = None,
 ) -> Any:
     payload = load_dna_payload(workspace.home, dna_id)
-    resolved = target_id or str(
-        (payload.get("provenance") or {}).get("target_id") or "razorpay-vulnerable"
-    )
-    profile = workspace.registry.get(resolved)
+    profile = workspace.registry.get(target_id or dna_target_id(payload))
     workspace.prepare()
     await _finish(workspace)
     with StubServer() as stub:

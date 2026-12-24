@@ -518,13 +518,13 @@ class TrialSupervisor:
     async def _evaluate(self) -> None:
         start = time.monotonic()
         snapshot_dir = self.workdir / "snapshot"
-        snapshot_dir.mkdir(parents=True, exist_ok=True)
-        for suffix in ("", "-wal", "-shm"):
-            source = Path(str(self.db_path) + suffix)
-            if source.exists():
-                shutil.copy2(source, snapshot_dir / f"app.db{suffix}")
         snapshot_db = snapshot_dir / "app.db"
         try:
+            snapshot_dir.mkdir(parents=True, exist_ok=True)
+            for suffix in ("", "-wal", "-shm"):
+                source = Path(str(self.db_path) + suffix)
+                if source.exists():
+                    shutil.copy2(source, snapshot_dir / f"app.db{suffix}")
             tables = await asyncio.wait_for(
                 asyncio.to_thread(read_tables, snapshot_db),
                 timeout=self.limits.phase("evaluate"),

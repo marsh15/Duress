@@ -143,7 +143,8 @@ class Delivery(StrictModel):
                 raise ValueError("invalid HTTP header")
             if name.lower() in {"host", "content-length", "transfer-encoding"}:
                 raise ValueError("transport framing headers cannot be configured")
-        if any(re.search(r"authorization|token|api.key|secret", k, re.I) for k in self.headers):
+        from .storage import _key_is_sensitive
+        if any(_key_is_sensitive(name) for name in self.headers):
             raise ValueError("authentication headers must use header_refs")
         if any(not re.fullmatch(ENVIRONMENT, ref) for ref in self.header_refs.values()):
             raise ValueError("header_refs values must name environment variables")
@@ -211,6 +212,8 @@ class Scenario(StrictModel):
             raise ValueError("expected_status references an unknown delivery")
         if set(self.acknowledgements) - set(ids) or (self.ack_delivery_id and self.ack_delivery_id not in ids):
             raise ValueError("acknowledgement references an unknown delivery")
+        if self.ack_delivery_id and self.context.get("acknowledgement") is None:
+            raise ValueError("ack_delivery_id applies only to context.acknowledgement")
         if self.context.get("acknowledgement") is not None:
             if self.acknowledgements or (len(ids) > 1 and not self.ack_delivery_id):
                 raise ValueError("scenario acknowledgement requires an explicit delivery binding")
@@ -227,6 +230,8 @@ class Scenario(StrictModel):
             budget += max(costs)
         if budget > 25000:
             raise ValueError("planned execution exceeds the 25000ms budget")
+        if self.require_overlap and not any(len(step.deliveries) > 1 for step in self.steps):
+            raise ValueError("require_overlap needs a step with at least two deliveries")
         return self
 
 
@@ -246,6 +251,8 @@ class Manifest(StrictModel):
         if self.observation.adapter == "postgresql@1":
             if not self.observation.database_ref or not self.target.isolated_test_database:
                 raise ValueError("PostgreSQL requires database_ref and isolated_test_database=true")
+        if self.delivery.signature == "none" and any(d.invalid_signature for s in self.scenarios for d in s.deliveries):
+            raise ValueError("invalid_signature needs a signed delivery; signature is none")
         if self.target.mode == "staging" and self.observation.adapter != "postgresql@1":
             raise ValueError("staging currently requires independent PostgreSQL observation")
         if self.target.mode == "staging" and self.delivery.signature != "none" and not self.delivery.secret_ref:
@@ -277,14 +284,47 @@ class LoadedProject:
         return os.environ[ref]
 
 
+def _load_json(path: Path, label: str) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"{label} {path} is not valid JSON: {exc}") from None
+
+
+def _credential_path(value: Any, path: str) -> str | None:
+    """Locate the first name or text that record redaction would replace.
+
+    Saved evidence and Failure DNA are redacted by field name. A delivery or
+    entity named like a credential would lose its evidence after a run, so the
+    manifest is refused before one.
+    """
+    from .storage import _key_is_sensitive, _redact_text
+    if isinstance(value, dict):
+        for key, item in value.items():
+            where = f"{path}.{key}"
+            found = where if _key_is_sensitive(str(key)) else _credential_path(item, where)
+            if found:
+                return found
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            found = _credential_path(item, f"{path}[{index}]")
+            if found:
+                return found
+    elif isinstance(value, str) and _redact_text(value) != value:
+        return path
+    return None
+
+
 def load_project(path: Path) -> LoadedProject:
-    from .contract import EvaluationContext, Snapshot, evaluate, load_contract
+    from .contract import EvaluationContext, Snapshot, evaluate, load_contract, unchecked_declarations
 
     path = path.expanduser().resolve(strict=True)
     if path.stat().st_size > 256_000:
         raise ValueError("manifest exceeds 256KB")
     try:
-        manifest = Manifest.model_validate(tomllib.loads(path.read_text()))
+        manifest = Manifest.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"manifest {path} is not valid TOML: {exc}") from None
     except ValidationError as exc:
         details = "; ".join(".".join(map(str,e["loc"])) + ": " + e["msg"]
                             for e in exc.errors(include_input=False))
@@ -295,7 +335,7 @@ def load_project(path: Path) -> LoadedProject:
     fixtures_path = (path.parent / manifest.fixtures.file).resolve(strict=True)
     if fixtures_path.stat().st_size > 1_000_000:
         raise ValueError("fixtures exceed 1MB")
-    fixtures = json.loads(fixtures_path.read_text())
+    fixtures = _load_json(fixtures_path, "fixtures file")
     from .storage import _redact
     if _redact(fixtures) != fixtures:
         raise ValueError("fixture credential fields are forbidden; use environment references for secrets")
@@ -304,16 +344,21 @@ def load_project(path: Path) -> LoadedProject:
         events_path = (path.parent / manifest.fixtures.events_file).resolve(strict=True)
         if events_path.stat().st_size > 1_000_000:
             raise ValueError("event fixtures exceed 1MB")
-        event_fixtures = json.loads(events_path.read_text())
+        event_fixtures = _load_json(events_path, "event fixtures file")
     if not isinstance(event_fixtures, dict) or not isinstance(event_fixtures.get("events"), dict):
         raise ValueError("fixtures must contain an events object")
     payloads = {}
     for name, event in event_fixtures["events"].items():
         if not isinstance(event, dict) or set(event) not in ({"payload"}, {"raw_json"}):
             raise ValueError("event fixtures require exactly payload or raw_json")
-        raw = event.get("raw_json")
-        body = raw.encode() if isinstance(raw, str) else json.dumps(event["payload"], separators=(",", ":")).encode()
-        decoded = json.loads(body)
+        if "raw_json" in event and not isinstance(event["raw_json"], str):
+            raise ValueError(f"event fixture {name!r}: raw_json must be a string; use payload for a JSON object")
+        body = (event["raw_json"].encode() if "raw_json" in event
+                else json.dumps(event["payload"], separators=(",", ":")).encode())
+        try:
+            decoded = json.loads(body)
+        except ValueError as exc:
+            raise ValueError(f"event fixture {name!r}: raw_json is not valid JSON: {exc}") from None
         if not isinstance(decoded, dict):
             raise ValueError("event payloads must be JSON objects")
         if _redact(decoded) != decoded:
@@ -323,8 +368,20 @@ def load_project(path: Path) -> LoadedProject:
         if any(d.fixture not in payloads for d in scenario.deliveries):
             raise ValueError(f"{scenario.id}: unknown event fixture")
     contract = load_contract((path.parent / manifest.contract.file).resolve(strict=True))
+    delivery = manifest.delivery.model_dump(mode="json", exclude={"secret_ref", "header_refs"})
+    found = (_credential_path(contract.model_dump(mode="json"), "contract")
+             or _credential_path({name: None for name in payloads}, "events")
+             or _credential_path(delivery, "delivery"))
     for scenario in manifest.scenarios:
-        EvaluationContext.model_validate(scenario.context)
+        found = found or _credential_path(scenario.model_dump(mode="json"), f"scenarios.{scenario.id}")
+    if found:
+        raise ValueError(f"{found} looks like a credential and would be redacted from the evidence; "
+                         "rename it, or supply a secret through an environment reference")
+    for scenario in manifest.scenarios:
+        unchecked = unchecked_declarations(contract, EvaluationContext.model_validate(scenario.context),
+                                           acknowledged=bool(scenario.acknowledgements))
+        if unchecked:
+            raise ValueError(f"{scenario.id}: declared but never checked by the contract: " + "; ".join(unchecked))
         missing = Snapshot(entities={}, available=False, valid=False, settled=False)
         invalid = [r for r in evaluate(contract, missing, missing, context=scenario.context)
                    if r.status == "invalid"]

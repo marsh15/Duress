@@ -65,8 +65,12 @@ class LlmConfig:
         return cls(base_url=base_url, model=model, api_key=api_key)
 
     def redacted(self) -> dict[str, Any]:
+        try:
+            host = urlparse(self.base_url).hostname or ""
+        except ValueError:
+            host = ""  # the request reports the invalid URL
         return {
-            "base_url_host": urlparse(self.base_url).hostname or "",
+            "base_url_host": host,
             "model": self.model,
             "api_key": "set" if self.api_key else "unset",
         }
@@ -289,6 +293,10 @@ class LlmClient:
 
         headers = {"Content-Type": "application/json"}
         if config.api_key:
+            if not (config.api_key.isascii() and config.api_key.isprintable()):
+                # Curly quotes or a line break from pasting. An HTTP header cannot
+                # carry them, and an escaped copy would slip past _scrub.
+                raise LlmError("not_configured", "API key contains characters an HTTP header cannot carry")
             headers["Authorization"] = f"Bearer {config.api_key}"
         body = {
             "model": config.model,
@@ -305,7 +313,7 @@ class LlmClient:
                     http_response = await client.post(url, json=body, headers=headers)
         except TimeoutError:
             raise LlmError("transport_error", "request_timeout") from None
-        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             raise LlmError(
                 "transport_error", _scrub(f"{type(exc).__name__}: {exc}", config)
             ) from None
@@ -370,7 +378,8 @@ def _parse_envelope(http_response: httpx.Response) -> tuple[str, dict[str, Any]]
     try:
         data = http_response.json()
         content = data["choices"][0]["message"]["content"]
-    except (ValueError, KeyError, IndexError, TypeError):
+        content.encode()  # a lone surrogate cannot be stored or sent back for repair
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         raise LlmError("transport_error", "malformed_envelope") from None
     if not isinstance(content, str):
         raise LlmError("transport_error", "malformed_envelope")

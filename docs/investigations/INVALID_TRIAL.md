@@ -1,12 +1,12 @@
 # INVALID trial diagnosis: `harness:target_unavailable` in `inv-20261027T134459-5dffbe`
 
-Scope: the public Free-tier cached investigation recorded in `docs/release/2026-10-27-public/`. It used 31 attempts: 30 valid and one INCONCLUSIVE attempt with reason `harness:target_unavailable` ([README](../archive/release/2026-10-27-public/README.md), line 11).
+Scope: the public Free-tier cached investigation recorded in `docs/archive/release/2026-10-27-public/`. It used 31 attempts: 30 valid and one INCONCLUSIVE attempt with reason `harness:target_unavailable` ([README](../archive/release/2026-10-27-public/README.md), line 11).
 
 **Conclusion.** The invalid attempt was a readiness-budget expiry: the freshly spawned target process was still alive after the 10 s readiness budget without answering `/healthz` with the expected instance. The most likely cause is a slow cold start on the Free instance, which has roughly 12x the per-trial cost of a local run. The retained evidence does not prove this (no per-phase timing or target log was kept). The verdict was not affected. The harness classified the attempt correctly, so no source change was made. The regression test covers the failure mode.
 
 ## What was retained
 
-- `docs/release/2026-10-27-public/investigation.json`, `scenarios[0]` (S1): six trials, five PASS and one INCONCLUSIVE. The INCONCLUSIVE one is `t7fff6ab0295f`, reasons `["harness:target_unavailable"]`, `duration_s` 11.9, settlement `clean`. Trial cap 130, trials used 31, no `errors`.
+- `docs/archive/release/2026-10-27-public/investigation.json`, `scenarios[0]` (S1): six trials, five PASS and one INCONCLUSIVE. The INCONCLUSIVE one is `t7fff6ab0295f`, reasons `["harness:target_unavailable"]`, `duration_s` 11.9, settlement `clean`. Trial cap 130, trials used 31, no `errors`.
 - S1 met its quota with 5 valid trials, so the attempt was excluded and retried inside the existing budget. The S3 and S5 FAIL verdicts (5/5 valid each) carry the verdict.
 - Per-trial rows are built by `_trial_rows` at `src/duress/orchestrator.py:278-295`. That function keeps status, reasons, settlement, released_by and duration. It drops `phase_timings`, `harness_errors` detail and `exit_code`, so the retained record cannot show which phase consumed the time.
 
@@ -37,7 +37,7 @@ Scope: the public Free-tier cached investigation recorded in `docs/release/2026-
 - Stale process from an earlier trial: each trial owns its process group, and the failed trial's settlement is `clean`. Not supported.
 - Harness event loop blocked during the window: readiness only awaits (`httpx` and `asyncio.sleep`, `target.py:344-368`). Not supported.
 - Target bug (hung startup, not just slow): not excluded. The target log would distinguish a slow start from a hang. Non-PASS trials do copy their whole workdir, including `target.log`, into `evidence/<trial_id>` (`operations.py`, `store.copy_evidence`), but hosted runtime records were not exported before they were lost, so this trial's log is unavailable.
-- Unrelated: the CI PostgreSQL readiness race in `docs/release/2026-10-27-public/ci-readiness-recovery.md` is a different component.
+- Unrelated: the CI PostgreSQL readiness race in `docs/archive/release/2026-10-27-public/ci-readiness-recovery.md` is a different component.
 
 ## Why no source change was made
 

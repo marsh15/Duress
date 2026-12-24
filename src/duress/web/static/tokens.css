@@ -61,3 +61,22 @@
   --shadow-raised: 0 1px 2px #1217220d, 0 10px 28px -16px #12172233;
   --highlight: inset 0 1px 0 #ffffff;
 }
+/* Paper is always the printed sheet, whichever theme is on screen. */
+@media print {
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --bg-canvas: #F3F4F1; --bg-sidebar: #0B2A5E; --bg-surface: #FFFFFF;
+    --bg-elevated: #F7F8F5; --bg-hover: #ECEEEA;
+    --border-subtle: #DADED7; --border-strong: #A3ABA2;
+    --text-primary: #121722; --text-secondary: #474F5C; --text-muted: #5A6371;
+    --accent: #1C4DBA; --accent-hover: #153D97; --accent-subtle: #E6EDFB; --on-accent: #FFFFFF;
+    --success: #00744A; --success-subtle: #E2F2EA;
+    --danger: #C0122C; --danger-subtle: #FBE8EB;
+    --warning: #9A5B00; --warning-subtle: #FFF1D6;
+    --info: #1C4DBA; --info-subtle: #E6EDFB;
+    --rail-text: #EEF3FB; --rail-muted: #A9BCDD; --rail-line: #1D3F7C; --rail-hover: #13377A; --rail-plate: #FFFFFF; --rail-plate-text: #0B2A5E;
+    --shadow-overlay: 0 24px 64px -16px #12172240, 0 2px 8px #1217221a;
+    --shadow-raised: 0 1px 2px #1217220d, 0 10px 28px -16px #12172233;
+    --highlight: inset 0 1px 0 #ffffff;
+  }
+}

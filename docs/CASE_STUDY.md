@@ -26,4 +26,4 @@ The one invalid hosted trial showed the value of collecting timing at each phase
 
 ## Contributions
 
-Santosh Kumar maintains Duress. Alan Code with Alan-served DeepSeek V4.1 Flash contributed the reference integration, execution engine, and Failure DNA foundation. The subsequent engineering record documents the external-project workflow, release checks, and timetable redesign. [Tool and commit provenance](archive/openfire/alan.md) · [Engineering decisions](DECISIONS.md) · [Timetable design](design/redesign.md)
+Santosh Kumar maintains Duress. Alan Code with Alan-served DeepSeek V4.1 Flash contributed the reference integration, execution engine, and Failure DNA foundation. The subsequent engineering record documents the external-project workflow, release checks, and timetable redesign. [Tool and commit provenance](archive/openfire/alan.md) · [Engineering decisions](DECISIONS.md) · [Timetable design](design/DESIGN.md)

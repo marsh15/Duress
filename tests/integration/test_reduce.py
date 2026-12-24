@@ -170,12 +170,9 @@ def test_latency_reduction_runs_real_trials_and_revalidates(latency_case):
     k, _, n = run.black_box["rate"].partition("/")
     assert 0 <= int(k) <= int(n) == run.black_box["valid"]
 
-    if run.outcome == "NOT_REDUCED":
-        assert run.reduced_document is None and run.revalidation is None
-        assert run.primary_dna_id == document.dna_id
-        return
-
-    assert run.outcome == "REDUCED" and result.status == "reduced"
+    # Two of the three deliveries still race, so a working reducer must accept this one.
+    assert run.outcome == "REDUCED", run.reason
+    assert result.status == "reduced"
     reduced = run.reduced_document
     assert isinstance(reduced, DnaDocument)
     assert reduced.dna_id != document.dna_id
@@ -209,8 +206,7 @@ def test_latency_reduction_runs_real_trials_and_revalidates(latency_case):
 @pytest.mark.asyncio
 async def test_reduced_dna_is_independently_replayable(latency_case, registry, stub, tmp_path):
     document, _, run = latency_case
-    if run.outcome != "REDUCED":
-        pytest.skip(f"nothing was reduced: {run.outcome} ({run.reason})")
+    assert run.outcome == "REDUCED", run.reason
     payload = json.loads(json.dumps(run.reduced_document.model_dump(mode="json")))
     # The reduced artifact is a stand-alone DNA: preflight accepts it unchanged...
     outcome = await preflight_async(payload, profile=registry.get(VULNERABLE))

@@ -466,11 +466,16 @@ def test_static_check_rejects_changed_step_order_and_concurrency():
 # --------------------------------------------------------------------------- #
 # reduce_schedule
 # --------------------------------------------------------------------------- #
-async def run_reduction(groups, executor, *, pinned=("d1",), c_max=C_MAX, **doc_kwargs):
+async def run_reduction(groups, executor, *, pinned=("d1",), c_max=C_MAX, original=accepted_result, **doc_kwargs):
+    """``executor`` decides the candidates; ``original`` is what the full schedule does."""
     schedule = make_schedule(groups)
     scenario = make_scenario(schedule, make_expectation(pinned=pinned))
     document = make_document(scenario, **doc_kwargs)
-    return await reduce_schedule(document, scenario, executor, c_max=c_max)
+
+    async def execute(candidate):
+        return original() if candidate is scenario else await executor(candidate)
+
+    return await reduce_schedule(document, scenario, execute, c_max=c_max)
 
 
 def test_c_max_matches_the_budget_arithmetic():
@@ -522,6 +527,21 @@ async def test_rejections_keep_the_delivery_and_still_claim_minimality():
     assert [item.verdict for item in result.candidates] == ["reject", "reject", "inadmissible"]
     assert all(item.reasons == ["pass_observed"] for item in result.candidates[:2])
     assert result.candidates[0].passed == 1 and result.candidates[0].fail == 2
+    assert result.original_reproduced is True
+    assert result.trials == 9, "two candidates and the original"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("original, seen", [
+    (lambda: make_result([trial("PASS")] * 3), False),
+    (lambda: accepted_result(signature=OTHER), False),
+    (rejected_result, True),  # it still fails, but not in every trial
+])
+async def test_rejections_prove_nothing_where_the_original_does_not_reproduce(original, seen):
+    result = await run_reduction([["d1"], ["d2"]], always(rejected_result), original=original)
+    assert result.status == "not_reduced"
+    assert result.claim == CLAIM_NOT_REDUCED
+    assert result.original_reproduced is seen
 
 
 @pytest.mark.asyncio
@@ -670,7 +690,7 @@ async def test_candidate_scenarios_carry_the_removed_schedule_and_a_distinct_id(
     schedule = make_schedule([["d1"], ["d2"]])
     scenario = make_scenario(schedule, make_expectation(pinned=("d1",)))
     await reduce_schedule(make_document(scenario), scenario, executor)
-    assert [item.scenario_id for item in seen] == ["S3[test]~reduce[d1]"]
+    assert [item.scenario_id for item in seen] == ["S3[test]~reduce[d1]", "S3[test]"]
     assert seen[0].expectation is scenario.expectation
     assert seen[0].roles == scenario.roles and seen[0].fixtures == scenario.fixtures
 

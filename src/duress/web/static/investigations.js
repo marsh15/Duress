@@ -86,7 +86,60 @@
     showPollMessage(root, "Progress could not be reached right now. The page will retry automatically.", false);
   });
 
+  // Each poll replaces the whole region. Keep what the reader opened, the focused
+  // control and the scroll position, so evidence can be read while a run continues.
+  let reading;
+
+  function disclosureKeys(root) {
+    const seen = new Map();
+    return [...root.querySelectorAll("details")].map((details) => {
+      const label = (details.querySelector("summary")?.textContent || "").trim();
+      const count = seen.get(label) || 0;
+      seen.set(label, count + 1);
+      return [`${label}#${count}`, details];
+    });
+  }
+
+  document.body.addEventListener("htmx:beforeSwap", (event) => {
+    const root = pollRoot(event);
+    if (!root) return;
+    const disclosures = disclosureKeys(root);
+    const active = root.contains(document.activeElement) ? document.activeElement : null;
+    const holder = active && disclosures.find(([, details]) => details.querySelector("summary") === active);
+    reading = {
+      open: new Map(disclosures.map(([key, details]) => [key, details.open])),
+      summary: holder ? holder[0] : null,
+      href: active && !holder ? active.getAttribute("href") : null,
+      scroll: window.scrollY,
+    };
+  });
+
+  // On window, so this runs after the page scripts that add content to the new region.
+  window.addEventListener("htmx:afterSwap", () => {
+    const root = document.getElementById("investigation-live");
+    if (!root || !reading) return;
+    const saved = reading;
+    reading = null;
+    for (const [key, details] of disclosureKeys(root)) {
+      if (saved.open.has(key)) details.open = saved.open.get(key);
+      if (key === saved.summary) details.querySelector("summary").focus({ preventScroll: true });
+    }
+    if (saved.href) {
+      [...root.querySelectorAll("a[href]")].find((link) => link.getAttribute("href") === saved.href)
+        ?.focus({ preventScroll: true });
+    }
+    window.scrollTo({ top: saved.scroll, behavior: "instant" });
+  });
+
   if (!form) return;
+
+  // Back can restore this page exactly as it was left, with its button still "Starting…".
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted || !button) return;
+    button.disabled = false;
+    button.textContent = "Start investigation";
+    announce("");
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

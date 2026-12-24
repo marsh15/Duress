@@ -3,7 +3,7 @@
 # verify-fix. The script never starts an investigator or prints demo secrets.
 #
 #   scripts/smoke.sh <base-url>
-#   DURESS_DEMO_TOKEN=... scripts/smoke.sh <base-url> --dna showcase/<id>.json
+#   DURESS_DEMO_TOKEN=... scripts/smoke.sh <base-url> --dna showcase/dna/<id>.json
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

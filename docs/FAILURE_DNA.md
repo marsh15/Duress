@@ -57,6 +57,10 @@ Replay starts a fresh process group, database, port, secret and provider
 namespace for every trial, evaluates the **whole** invariant pack, and compares
 the primary signature:
 
+`duress replay` accepts a stored id or a DNA file, so a downloaded artifact can be
+replayed in another workspace. The web page offers the same as **Import and
+replay**. Neither adds the file to the workspace.
+
 | Outcome | Meaning |
 |---|---|
 | `REPRODUCED` | at least one FAIL with the original signature |
@@ -89,7 +93,12 @@ pack. It preserves the surviving delivery order, affected-role concurrency and
 rendezvous release requirements. Each accepted removal needs three valid
 same-signature, release-preserving failures; unknown evidence keeps the delivery.
 The claim concerns admissible single-delivery removal under this predicate,
-never global minimality.
+never global minimality. When every removal is rejected, the original schedule
+runs once more on the same target. If it no longer fails there, the result is
+INCONCLUSIVE (`original_not_reproduced`), because a rejected removal then says
+nothing about which deliveries are needed. The original artifact links to a
+reduction only when it ran on the artifact's own target, and an accepted
+reduction is never replaced by a later run that found none.
 
 A changed schedule produces a new digest and DNA ID. The artifact passes
 preflight and independent replay revalidation (at least ten valid trials,

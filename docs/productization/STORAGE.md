@@ -27,6 +27,11 @@ record files may not be symlinks. Directories are private to the local user
 where the platform supports POSIX permissions, and record files are written
 with mode `0600`.
 
+Besides `investigations`, `dna` and `operations`, a run creates `run/` for the
+process files of active trials and temporary `duress-t*` working directories.
+Other empty directories come from the shared supervisor and hold no external
+records.
+
 ## Record format, version 1
 
 Each record is a UTF-8 JSON object with this envelope:

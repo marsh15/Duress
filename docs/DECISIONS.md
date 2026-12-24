@@ -619,3 +619,37 @@ Other files:
 State with more than one definition now has one: hosted mode (`hosts.hosted_mode`), token acceptance (`Settings.accepts_token`), record ids and active lifecycle states (`records.RECORD_ID`, `records.ACTIVE_STATUSES`), and the DNA index row (`store.dna_summary`). `DURESS_HOSTED` also accepts `on`.
 
 No verdict, scheduling or evidence rule changed. External DNA records the package's source hash, so external artifacts created before this change must be recreated, as after any source change.
+
+### D-RELEASE-12 — Full-project audit: verdict inputs, staging, reduction claims (December 2026)
+
+A whole-project audit reproduced every defect below before changing code. The regressions are in `tests/unit/test_external_audit.py`, `tests/unit/test_core_audit.py`, `tests/integration/test_external_audit.py`, `tests/browser/test_audit_regressions.py`, `tests/unit/test_reduce.py` and the web unit tests; most were also run against the previous source to confirm that they fail there. Two independent reviews of the finished change found further gaps in signals, pipes, staging and output; those fixes are included.
+
+Wrong or missing verdicts for external projects:
+
+- `external/contract.py`: values were compared by storage type. SQLite stores a BOOLEAN as 1, and a TEXT reference can name an INTEGER identity, so `count_at_most` could count nothing and a `paid = true` selector could match nothing. Both reported PASS for a broken application. Selectors, transitions, scopes and references now use one equality, described in `CONTRACT.md`. Text is still compared exactly. This corrects the evaluator to the documented rules, so the contract format version is unchanged; external DNA records the package's source hash and must be recreated, as after any source change.
+- `external/manifest.py`: a scenario could declare effects, transitions, scopes or acknowledgements that no invariant reads, and `require_overlap` without a concurrent step. Both looked like checks and never failed. They are now configuration errors. So are `invalid_signature` on unsigned deliveries and an `ack_delivery_id` with nothing to bind.
+- `external/services.py`: a staging investigation ran five trials against remote state that Duress cannot reset, so a correct idempotent application failed from the second trial on. Staging now runs one trial per scenario, sends nothing when the baseline is unreadable, and refuses `verify-fix` and `reduce`, which compare repeated trials.
+- `external/services.py`, `external/artifacts.py`: a FAIL became exit 3 when its Failure DNA could not be exported. The verdict now stands and `dna_error` says why. Names that evidence redaction would erase are refused before a run.
+- `external/artifacts.py`: `reduce` on an application that never started reported NOT_REDUCED. It is INCONCLUSIVE when no candidate produced a verdict.
+
+Trust-core files (`runner.py`, `target.py`), re-pinned in `core-freeze.json`:
+
+- The attempt timeout applied to each network read, so a reply that trickled in never timed out and was never retried. Clause C3 of `exec_v1.json` specifies a total timeout, and the runner now enforces one.
+- A JSON reply whose `status` or `scope` is not a string made the trial a harness error. Such fields are now ignored as evidence; the status code and the persisted state decide.
+- A failed snapshot copy (for example a full disk) aborted the whole operation. It is now one INCONCLUSIVE trial.
+
+Bundled engine:
+
+- `reduce.py`, `services.py`: when every removal passed, the result claimed 1-minimality without checking that the original schedule still failed on that target, and it replaced an accepted reduction. The original now runs once more under the same policy. The result is INCONCLUSIVE when the failure is absent, and minimality is claimed only when the original satisfies the policy. The pointer in the original artifact changes only for its own target and never from REDUCED to a weaker outcome.
+- `llm.py`, `investigator.py`: some provider and configuration failures (unusable key characters, an invalid URL, a lone surrogate, deeply nested JSON) ended the investigation instead of falling back to exhaustive execution. A key that cannot be an HTTP header is refused before any request.
+- `dna.py`, `orchestrator.py`: release conditions count only trials with a verdict, and findings count only the signature they name.
+- `operations.py`: the work directory is kept when copying its evidence fails.
+
+Operation and interface: `SIGTERM` and `SIGHUP` now cancel a CLI run like Ctrl-C, because their default action orphaned the application and left its schema. The server treats a closed terminal like `SIGTERM`. Text and JUnit output explain the first trial that decided a verdict. Report files are written before terminal output, and a reader that closes the pipe early no longer turns the exit code into 1 (FAIL). `duress replay` accepts a downloaded bundled artifact. The external project page no longer fails while an operation has no result, live progress keeps what the reader opened, Back restores usable forms, and reports embed all their fonts and print in dark ink.
+
+Considered and not changed:
+
+- INV-6 does not report a payment that a target re-points into an order it was allowed to change. The pack's digest is part of every published DNA, so changing the rule would invalidate them; no bundled target does this. It belongs in a future pack version.
+- Three or more stop signals in quick succession can still interrupt cleanup and leave a work directory. The application is stopped in every case; the guide says to send the signal once.
+- An application ended by SIGTERM instead of exiting 0 stays INCONCLUSIVE, as target contract C.1 requires. The external guide now says so and shows how to start uvicorn.
+- API quotas are charged before an artifact is looked up. This order is tested and keeps unknown ids from being free to probe.

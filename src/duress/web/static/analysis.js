@@ -14,7 +14,7 @@
   }
 
   function apiError(response, payload) {
-    if (response.status === 401) return "This API requires an access token. Enter it above and try again.";
+    if (response.status === 401) return "This API requires an access token. Enter it in the Access token field and try again.";
     if (response.status === 409) return "Another operation is already running in this workspace. Wait for it to finish, then retry.";
     if (response.status === 429) return "The operation limit has been reached. Wait before starting another run.";
     const detail = payload && payload.detail;
@@ -162,6 +162,17 @@
     const submit = byId("differential-form")?.querySelector("button[type='submit']");
     if (!submit) return;
     submit.disabled = selected.length < 1 || selected.length > 5;
+  });
+
+  // Back can restore this page exactly as it was left, with its form still submitting.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    for (const [formId, messageId] of [["reduce-dna-form", "reduce-message"], ["differential-form", "differential-message"]]) {
+      const submit = byId(formId)?.querySelector("button[type='submit']");
+      if (!submit || !submit.disabled) continue;
+      submit.disabled = false;
+      setMessage(messageId, "");
+    }
   });
 
   window.addEventListener("pagehide", () => {

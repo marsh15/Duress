@@ -26,7 +26,7 @@ from . import limits as limits_module
 from .hosts import host_allowed, hosted_mode
 from .services import Workspace, dna_index, load_dna_document, replay, replay_payload, verify_fix
 from .records import (
-    ensure_showcase,
+    RECORD_ID, ensure_showcase,
     load_operation_record, save_operation_record,
 )
 
@@ -389,7 +389,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             store = workspace()
             if body.target_id not in {item.target_id for item in store.registry.all()}:
                 raise HTTPException(status_code=404, detail="unknown_target")
-            dna_id = str(body.dna.get("dna_id") or "submitted")
+            # Any JSON can be submitted here; only a plain id is echoed and stored.
+            claimed = body.dna.get("dna_id")
+            dna_id = claimed if isinstance(claimed, str) and RECORD_ID.fullmatch(claimed) else "submitted"
             run = await replay_payload(
                 store, payload=body.dna, dna_id=dna_id, target_id=body.target_id
             )

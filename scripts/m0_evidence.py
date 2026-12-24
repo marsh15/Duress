@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record gate runs and render docs/EVIDENCE.md from docs/measurements/*.json.
+"""Record gate runs and render the M0 evidence from docs/measurements/*.json.
 
 Only values produced by real executions are rendered. Missing files are reported
 as "not run", never filled in.
@@ -428,7 +428,9 @@ def render() -> None:
     out.append("")
 
     document = "\n".join(out)
-    target = ROOT / "docs" / "EVIDENCE.md"
+    # docs/EVIDENCE.md has gained hand-written sections since M0, so the generated
+    # part goes to ignored runtime storage for review, never over that file.
+    target = ROOT / ".duress" / "m0-evidence.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(document)
     print(f"wrote {target.relative_to(ROOT)}")

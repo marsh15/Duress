@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import time
 from dataclasses import dataclass, field
@@ -105,11 +106,10 @@ async def run_scenario(config: OperationConfig, *, wall_deadline: float | None =
                     if config.cleanup_passed:
                         shutil.rmtree(workdir, ignore_errors=True)
                 elif config.keep_evidence:
-                    try:
+                    # If the copy fails, the work directory is the only evidence left.
+                    with contextlib.suppress(OSError):
                         copy_evidence(workdir, home, observation.trial_id)
-                    except OSError:
-                        pass
-                    shutil.rmtree(workdir, ignore_errors=True)
+                        shutil.rmtree(workdir, ignore_errors=True)
 
         if config.stop_on_signature and verdict.status == "FAIL":
             if verdict.signature and verdict.signature.key == config.stop_on_signature:

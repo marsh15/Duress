@@ -8,7 +8,7 @@ The public web pages are `/`, `/targets`, `/investigations`, `/investigations/{i
 
 ## Container
 
-Build with `docker build -t duress:web .`. Start with `docker run --rm -p 8000:8000 -e PORT=8000 duress:web`. The container command expands `$PORT` and binds the public service to `0.0.0.0`; trial processes still use the existing loopback-only manager. The image runs as the unprivileged `duress` user (UID 10001). The application tree is read-only to it, and runtime data goes to `/tmp/duress`.
+Build with `docker build -t duress:web .`. Start with `docker run --rm -p 127.0.0.1:8000:8000 -e PORT=8000 duress:web`. Keep the loopback address: this example has no token, and a plain `-p 8000:8000` would let anyone on the network start operations. To publish it, set `DURESS_HOSTED=true` and `DURESS_DEMO_TOKEN`. The container command expands `$PORT` and binds the public service to `0.0.0.0`; trial processes still use the existing loopback-only manager. The image runs as the unprivileged `duress` user (UID 10001). The application tree is read-only to it, and runtime data goes to `/tmp/duress`.
 
 Run `scripts/smoke.sh http://127.0.0.1:8000` for read-only API and page checks. Add `--dna showcase/dna/e8007dd56adae8ae.json` to exercise the existing portable replay and verification endpoints with the bundled artifact. Verification requires the artifact's ID to be present in the server's workspace. Those operations consume the existing operation quota. If the server has a token configured, pass it through the `DURESS_DEMO_TOKEN` environment variable. Enter the same token in the web action panel when using the browser.
 

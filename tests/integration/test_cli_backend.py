@@ -79,8 +79,6 @@ def test_reduce_exit_codes_follow_operation_outcome(monkeypatch, workspace, outc
         def to_json(self):
             return {"outcome": self.outcome}
 
-    monkeypatch.setattr(cli, "load_dna_document", lambda *_: object())
-
     async def fake_reduce(*args, **kwargs):
         assert kwargs["black_box"] is True
         return FakeRun()

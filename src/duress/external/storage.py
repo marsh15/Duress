@@ -42,7 +42,6 @@ _SECRET_WORDS = {
     "authorisation",
     "credential",
     "credentials",
-    "dsn",
     "connectionstring",
     "connectionurl",
     "databaseurl",
@@ -67,15 +66,19 @@ _QUERY_CREDENTIAL = re.compile(
 )
 
 
-class StorageError(RuntimeError):
-    """Base class for local project-store failures."""
+class StorageError(ValueError):
+    """Base class for local project-store failures.
+
+    A ``ValueError``, so every caller that reports bad configuration also
+    reports an unusable store instead of printing a traceback.
+    """
 
 
 class UnsafeStoragePath(StorageError):
     """A managed path is a symlink or is not a regular file/directory."""
 
 
-class CorruptRecordError(StorageError, ValueError):
+class CorruptRecordError(StorageError):
     """A record or export is incomplete, unsupported or fails integrity checks."""
 
 
@@ -209,7 +212,9 @@ def _key_is_sensitive(key: str) -> bool:
     expanded = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
     words = [word for word in re.split(r"[^A-Za-z0-9]+", expanded.lower()) if word]
     compact = "".join(words)
-    return any(_AUTH_WORD.search(word) for word in words) or any(word in compact for word in _SECRET_WORDS)
+    # "dsn" is matched per word: joined, "refunds_net" and "cards_number" contain it.
+    return (any(_AUTH_WORD.search(word) or word.startswith("dsn") or word.endswith("dsn") for word in words)
+            or any(word in compact for word in _SECRET_WORDS))
 
 
 def _redact_text(value: str) -> str:
@@ -694,6 +699,8 @@ def export_records(store: ProjectStore, destination: Path) -> Path:
     destination = Path(os.path.abspath(destination))
     if destination.is_symlink():
         raise UnsafeStoragePath(f"export destination is a symlink: {destination}")
+    # The operator named this path, and on macOS /tmp itself is a symlink.
+    destination = destination.parent.resolve() / destination.name
     _ensure_directory(destination.parent)
     records: list[dict[str, Any]] = []
     for kind in KINDS:
