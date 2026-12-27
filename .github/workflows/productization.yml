@@ -174,7 +174,9 @@ jobs:
         run: |
           set -Eeuo pipefail
           export DURESS_TEST_PG_ADMIN_DSN="$DURESS_TICKETING_DB"
-          uv run --locked --extra postgresql pytest -q -m 'not browser' \
+          # Four workers match the four-core runner; loadscope keeps each module,
+          # and its module-scoped trials, on one worker.
+          uv run --locked --extra postgresql pytest -q -m 'not browser' -n 4 --dist loadscope \
             --junitxml "$RUNNER_TEMP/productization-artifacts/pytest.xml"
 
       - name: Run actual ticketing acceptance controls
