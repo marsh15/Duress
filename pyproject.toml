@@ -26,6 +26,7 @@ dev = [
     "playwright>=1.48",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
+    "pytest-xdist>=3.8",
     "ruff>=0.17,<0.18",
 ]
 

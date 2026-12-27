@@ -118,6 +118,7 @@ async def test_replay_reproduces_on_a_fresh_process(dna_artifact):
 
     root = Path(__file__).resolve().parents[2]
     workspace = Workspace.discover(root)
+    workspace.prepare()
     with StubServer() as stub:
         run = await replay_document(
             payload_of(document),
@@ -125,7 +126,7 @@ async def test_replay_reproduces_on_a_fresh_process(dna_artifact):
             profile=workspace.registry.get("razorpay-vulnerable"),
             registry=workspace.registry,
             stub=stub,
-            workdir_root=Path(workspace.home) / "tmp",
+            workdir_root=workspace.workdir,
             home=workspace.home,
             policy="explore",
         )
@@ -142,6 +143,7 @@ async def test_a_different_valid_secret_still_reproduces(dna_artifact, monkeypat
     document, _ = dna_artifact
     root = Path(__file__).resolve().parents[2]
     workspace = Workspace.discover(root)
+    workspace.prepare()
     monkeypatch.setenv("DURESS_WEBHOOK_SECRET", "a-completely-different-secret")
     with StubServer() as stub:
         run = await replay_document(
@@ -150,7 +152,7 @@ async def test_a_different_valid_secret_still_reproduces(dna_artifact, monkeypat
             profile=workspace.registry.get("razorpay-vulnerable"),
             registry=workspace.registry,
             stub=stub,
-            workdir_root=Path(workspace.home) / "tmp",
+            workdir_root=workspace.workdir,
             home=workspace.home,
             policy="explore",
         )
