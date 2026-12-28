@@ -5,11 +5,13 @@ from __future__ import annotations
 import contextlib
 import shutil
 import time
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import limits as limits_module
 from .aggregation import aggregate
+from .concurrency import TrialWindow, bundled_width
 from .expectations import response_semantics_mismatches
 from .models import (
     BuiltScenario,
@@ -39,6 +41,8 @@ class OperationConfig:
     cleanup_passed: bool = True
     # verify-fix stage 3 stops at the first failure with the original signature.
     stop_on_signature: str | None = None
+    # Trials in flight at once; None takes the width from the environment.
+    concurrency: int | None = None
 
 
 async def run_scenario(config: OperationConfig, *, wall_deadline: float | None = None) -> ScenarioResult:
@@ -51,18 +55,15 @@ async def run_scenario(config: OperationConfig, *, wall_deadline: float | None =
     observations: list[TrialObservation] = []
     budget_exhausted = False
 
-    while True:
-        valid = sum(1 for verdict in verdicts if verdict.status in {"PASS", "FAIL"})
-        if valid >= config.policy.required_valid:
-            break
-        if len(verdicts) >= config.policy.max_attempts:
-            break
+    def may_start() -> bool:
+        nonlocal budget_exhausted
         if wall_deadline is not None:
             if wall_deadline - time.monotonic() < config.limits.trial_start_margin_s:
                 budget_exhausted = True
-                break
+        return not budget_exhausted
 
-        observation = await run_trial(
+    def start() -> Awaitable[TrialObservation]:
+        return run_trial(
             TrialConfig(
                 profile=config.profile,
                 scenario=config.scenario,
@@ -75,48 +76,65 @@ async def run_scenario(config: OperationConfig, *, wall_deadline: float | None =
                 keep_evidence=config.keep_evidence,
             )
         )
-        observation.response_semantics_mismatches = response_semantics_mismatches(
-            observation.attempts,
-            {
-                delivery.id: delivery.effect_intent
-                for delivery in config.scenario.schedule.deliveries
-            },
-        )
-        verdict = evaluate_trial(
-            observation,
-            schedule=config.scenario.schedule,
-            expectation=config.scenario.expectation,
-            roles=config.scenario.roles,
-            baseline=baseline,
-            seed_order_ids=seed_order_ids,
-        )
-        observations.append(observation)
-        verdicts.append(verdict)
 
-        # An unconfirmed kill means the group may still be writing. The plan
-        # aborts the operation until a sweep has reaped it.
-        aborted = observation.settlement == "unconfirmed"
-        try:
-            if aborted:
-                await run_in_thread(sweep, home)
-        finally:  # a cancelled sweep still retains or discards this trial's evidence
-            workdir = Path(observation.workdir) if observation.workdir else None
-            if workdir is not None:
-                if verdict.status == "PASS":
-                    if config.cleanup_passed:
-                        shutil.rmtree(workdir, ignore_errors=True)
-                elif config.keep_evidence:
-                    # If the copy fails, the work directory is the only evidence left.
-                    with contextlib.suppress(OSError):
-                        copy_evidence(workdir, home, observation.trial_id)
-                        shutil.rmtree(workdir, ignore_errors=True)
-
-        if config.stop_on_signature and verdict.status == "FAIL":
-            if verdict.signature and verdict.signature.key == config.stop_on_signature:
+    async with TrialWindow(start, config.concurrency or bundled_width()) as window:
+        while True:
+            valid = sum(1 for verdict in verdicts if verdict.status in {"PASS", "FAIL"})
+            # Never start a trial that a serial loop might not have needed.
+            window.fill(
+                min(
+                    config.policy.required_valid - valid,
+                    config.policy.max_attempts - len(verdicts),
+                ),
+                may_start,
+            )
+            if not window:
                 break
 
-        if aborted:
-            break
+            observation = await window.next()
+            observation.response_semantics_mismatches = response_semantics_mismatches(
+                observation.attempts,
+                {
+                    delivery.id: delivery.effect_intent
+                    for delivery in config.scenario.schedule.deliveries
+                },
+            )
+            verdict = evaluate_trial(
+                observation,
+                schedule=config.scenario.schedule,
+                expectation=config.scenario.expectation,
+                roles=config.scenario.roles,
+                baseline=baseline,
+                seed_order_ids=seed_order_ids,
+            )
+            observations.append(observation)
+            verdicts.append(verdict)
+
+            # An unconfirmed kill means the group may still be writing. The plan
+            # aborts the operation until a sweep has reaped it.
+            aborted = observation.settlement == "unconfirmed"
+            try:
+                if aborted:
+                    await window.cancel()
+                    await run_in_thread(sweep, home)
+            finally:  # a cancelled sweep still retains or discards this trial's evidence
+                workdir = Path(observation.workdir) if observation.workdir else None
+                if workdir is not None:
+                    if verdict.status == "PASS":
+                        if config.cleanup_passed:
+                            shutil.rmtree(workdir, ignore_errors=True)
+                    elif config.keep_evidence:
+                        # If the copy fails, the work directory is the only evidence left.
+                        with contextlib.suppress(OSError):
+                            copy_evidence(workdir, home, observation.trial_id)
+                            shutil.rmtree(workdir, ignore_errors=True)
+
+            if config.stop_on_signature and verdict.status == "FAIL":
+                if verdict.signature and verdict.signature.key == config.stop_on_signature:
+                    break
+
+            if aborted:
+                break
 
     result = aggregate(verdicts, config.policy, budget_exhausted=budget_exhausted)
     return ScenarioResult(
