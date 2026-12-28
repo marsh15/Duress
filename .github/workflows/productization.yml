@@ -25,11 +25,9 @@ jobs:
       scenario: concurrent-duplicate
       install-application: true
 
-  productization:
+  package:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
+    timeout-minutes: 15
     env:
       DURESS_HOME: /tmp/duress-ticketing-home-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -145,39 +143,7 @@ jobs:
             scripts/setup_ticketing_example.py "$RUNNER_TEMP/ticketing-app"
 
       - name: Start isolated PostgreSQL on loopback
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          password="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-          echo "::add-mask::$password"
-          container_name="duress-ticketing-postgres-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          docker run --detach --name "$container_name" \
-            --env POSTGRES_DB=duress_ticketing_test \
-            --env POSTGRES_USER=postgres \
-            --env POSTGRES_PASSWORD="$password" \
-            --publish 127.0.0.1::5432 \
-            postgres:16-alpine >/dev/null
-          port="$(docker port "$container_name" 5432/tcp | sed 's/.*://')"
-          # The image's temporary init server is socket-only; wait for final TCP readiness.
-          for attempt in {1..60}; do
-            if docker exec "$container_name" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d duress_ticketing_test >/dev/null; then
-              break
-            fi
-            sleep 1
-          done
-          docker exec "$container_name" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d duress_ticketing_test >/dev/null
-          printf 'DURESS_TICKETING_DB=postgresql://postgres:%s@127.0.0.1:%s/duress_ticketing_test\n' \
-            "$password" "$port" >> "$GITHUB_ENV"
-
-      - name: Run regression suite with PostgreSQL staging tests
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          export DURESS_TEST_PG_ADMIN_DSN="$DURESS_TICKETING_DB"
-          # Four workers match the four-core runner; loadscope keeps each module,
-          # and its module-scoped trials, on one worker.
-          uv run --locked --extra postgresql pytest -q -m 'not browser' -n 4 --dist loadscope \
-            --junitxml "$RUNNER_TEMP/productization-artifacts/pytest.xml"
+        uses: ./.github/actions/postgres
 
       - name: Run actual ticketing acceptance controls
         shell: bash
@@ -188,36 +154,16 @@ jobs:
             --artifacts-dir "$RUNNER_TEMP/productization-artifacts/ticketing" \
             --timeout 300
 
-      - name: Suppress credentials from acceptance artifacts
+      - name: Suppress credentials from artifacts
         id: sanitize_artifacts
         if: always()
-        shell: bash
-        run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          from urllib.parse import unquote, urlsplit
+        uses: ./.github/actions/scrub-artifacts
 
-          dsn = os.environ.get("DURESS_TICKETING_DB", "")
-          parsed = urlsplit(dsn)
-          credentials = {value.encode("utf-8") for value in
-                         (dsn, unquote(parsed.password or "")) if value}
-          directory = Path(os.environ["RUNNER_TEMP"]) / "productization-artifacts"
-          suppressed = 0
-          for path in directory.rglob("*") if directory.exists() else ():
-              if path.is_file() and any(secret in path.read_bytes() for secret in credentials):
-                  path.write_text('{"artifact_status":"suppressed_runtime_credentials"}\n', encoding="utf-8")
-                  suppressed += 1
-          if suppressed:
-              print(f"Suppressed {suppressed} credential-bearing artifact file(s).")
-              raise SystemExit("runtime database credentials were found in acceptance artifacts")
-          PY
-
-      - name: Upload regression and acceptance evidence
+      - name: Upload acceptance evidence
         if: ${{ always() && steps.sanitize_artifacts.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: productization-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ticketing-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/productization-artifacts/
           if-no-files-found: warn
           retention-days: 14
@@ -226,6 +172,102 @@ jobs:
         if: always()
         shell: bash
         run: docker rm --force "duress-ticketing-postgres-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >/dev/null 2>&1 || true
+
+  # Trials spend most of their time waiting, so the suite is split by what runs
+  # them. Each group lists its files once; `rest` runs everything not listed, so a
+  # new test file is never skipped.
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [baseline, investigation, scenarios, rest]
+    env:
+      DURESS_HOME: /tmp/duress-regression-home-${{ github.run_id }}-${{ github.run_attempt }}
+      baseline: tests/m0 tests/integration/test_differential.py
+      investigation: tests/e2e tests/integration/test_investigation_e2e.py
+      scenarios: >-
+        tests/integration/test_matrix_m2.py tests/integration/test_matrix_fast.py
+        tests/integration/test_naive_fix_matrix.py tests/integration/test_reduce.py
+    steps:
+      - name: Check out Duress
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@557e51de59eb14aaaba2ed9621916900a91d50c6 # v6.6.1
+        with:
+          enable-cache: true
+
+      - name: Prepare acceptance artifact directory
+        run: mkdir -p "$RUNNER_TEMP/productization-artifacts"
+
+      - name: Sync locked development environment
+        run: uv sync --locked --all-groups --extra postgresql
+
+      - name: Start isolated PostgreSQL on loopback
+        if: matrix.group == 'rest'
+        uses: ./.github/actions/postgres
+
+      - name: Run regression tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          case "$GROUP" in
+            rest)
+              export DURESS_TEST_PG_ADMIN_DSN="$DURESS_TICKETING_DB"
+              read -ra listed <<< "$baseline $investigation $scenarios"
+              ls -d "${listed[@]}" >/dev/null  # a renamed file must fail here, not run twice
+              selection=("${listed[@]/#/--ignore=}") ;;
+            *) read -ra selection <<< "${!GROUP}" ;;
+          esac
+          # Four workers match the four-core runner; loadscope keeps each module,
+          # and its module-scoped trials, on one worker.
+          uv run --locked --extra postgresql pytest -q -m 'not browser' -n 4 --dist loadscope \
+            --junitxml "$RUNNER_TEMP/productization-artifacts/pytest-$GROUP.xml" "${selection[@]}"
+        env:
+          GROUP: ${{ matrix.group }}
+
+      - name: Suppress credentials from artifacts
+        id: sanitize_artifacts
+        if: always()
+        uses: ./.github/actions/scrub-artifacts
+
+      - name: Upload regression evidence
+        if: ${{ always() && steps.sanitize_artifacts.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: regression-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/productization-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop isolated PostgreSQL
+        if: always()
+        shell: bash
+        run: docker rm --force "duress-ticketing-postgres-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >/dev/null 2>&1 || true
+
+  # The required status check. It passes only when every job above passed.
+  productization:
+    if: always()
+    needs: [package, regression]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every productization job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "package and regression: $RESULTS"
+          [[ "$RESULTS" == "success success" ]]
 
   web:
     runs-on: ubuntu-latest
@@ -250,12 +292,12 @@ jobs:
         run: mkdir -p "$RUNNER_TEMP/duress-web-artifacts"
 
       - name: Install browser dependencies
-        run: uv run --locked playwright install --with-deps chromium
+        run: uv run --locked playwright install chromium
 
       - name: Run Chromium acceptance tests
         env:
           DURESS_BROWSER_TESTS: "1"
-        run: uv run --locked pytest -q tests/browser --junitxml "$RUNNER_TEMP/duress-web-artifacts/browser.xml"
+        run: uv run --locked pytest -q tests/browser -n 4 --dist load --junitxml "$RUNNER_TEMP/duress-web-artifacts/browser.xml"
 
       - name: Smoke-test the hosted container over loopback
         shell: bash
