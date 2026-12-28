@@ -292,7 +292,7 @@ jobs:
         run: mkdir -p "$RUNNER_TEMP/duress-web-artifacts"
 
       - name: Install browser dependencies
-        run: uv run --locked playwright install --only-shell chromium
+        run: uv run --locked playwright install chromium
 
       - name: Run Chromium acceptance tests
         env:
