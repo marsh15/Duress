@@ -1,0 +1,27 @@
+name: Mutation measurement
+on: {push: {branches: ["measure/mutants*"]}}
+permissions: {contents: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - &co {uses: "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", with: {persist-credentials: false}}
+      - &py {uses: "actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548", with: {python-version: "3.12"}}
+      - &uv {uses: "astral-sh/setup-uv@557e51de59eb14aaaba2ed9621916900a91d50c6", with: {enable-cache: true}}
+      - &sync {run: "uv sync --locked --all-groups --extra postgresql && uv pip install pytest-cov"}
+      - run: .venv/bin/python lab/mutants.py plan
+      - {uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", with: {name: plan, path: "out/*.json", retention-days: 7}}
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: {fail-fast: false, matrix: {shard: [0,1,2,3,4,5,6,7,8,9,10,11]}}
+    steps:
+      - *co
+      - *py
+      - *uv
+      - *sync
+      - {uses: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093", with: {name: plan, path: out}}
+      - run: .venv/bin/python lab/mutants.py run ${{ matrix.shard }} 12 1200
+      - {uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", if: always(), with: {name: "res-${{ matrix.shard }}", path: "out/res*.jsonl", retention-days: 7}}
