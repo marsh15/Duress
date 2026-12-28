@@ -111,6 +111,7 @@ The container listens on `$PORT` (default `8000`). Managed targets stay on loopb
 | --- | --- |
 | `DURESS_ROOT` | Override bundled profile and resource discovery. |
 | `DURESS_HOME` | Override the runtime storage root. Bundled runs default to `.duress/` in the checkout or, for an installed wheel, the working directory. External project records default to `~/.local/share/duress/projects/`. |
+| `DURESS_TRIAL_CONCURRENCY` | Trials to run at once, 1 to 16. Bundled targets default to one per usable core, up to four, and to one when hosted. External projects default to one, because Duress cannot tell whether your application shares state between runs. Staging targets always use one. |
 | `DURESS_HOSTED` | Enable hosted metadata and disable external-project execution. |
 | `DURESS_ALLOWED_HOSTS` | Comma-separated hostnames a local (non-hosted) instance accepts in `Host` besides `localhost` and loopback IPs. Other hosts get `400` to block DNS rebinding. |
 | `FORWARDED_ALLOW_IPS` | Opt in to forwarded client addresses from explicitly trusted reverse proxies. |

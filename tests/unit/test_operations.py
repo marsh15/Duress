@@ -44,6 +44,7 @@ async def test_unconfirmed_aborts_and_sweeps(registry, tmp_path, monkeypatch):
             policy=POLICIES["explore"],
             home=tmp_path,
             keep_evidence=False,
+            concurrency=1,
         )
     )
 

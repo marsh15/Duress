@@ -13,6 +13,7 @@ from typing import Any
 
 
 from ..aggregation import aggregate
+from ..concurrency import TrialWindow, configured_width
 from ..hosts import hosted_mode
 from ..limits import POLICIES, Policy
 from ..models import FailureSignature, TrialVerdict, Violation
@@ -256,16 +257,21 @@ async def run_series(project: LoadedProject, scenario: Scenario, home: Path,
     trials = []
     verdicts = []
     started = time.monotonic()
-    for _ in range(policy.max_attempts):
-        if time.monotonic() - started > policy.max_attempts * 65:
-            break
-        item = await trial(project, scenario, home)
-        trials.append(item)
-        verdicts.append(TrialVerdict.model_validate(item["verdict"]))
-        if "replay_schema_incompatible" in verdicts[-1].reasons:
-            break
-        if sum(v.status != "INCONCLUSIVE" for v in verdicts) >= policy.required_valid:
-            break
+    # Duress cannot tell whether an owned application shares state between runs,
+    # so its trials overlap only when DURESS_TRIAL_CONCURRENCY asks for it.
+    width = 1 if policy is STAGING_POLICY else configured_width() or 1
+    async with TrialWindow(lambda: trial(project, scenario, home), width) as window:
+        while True:
+            valid = sum(v.status != "INCONCLUSIVE" for v in verdicts)
+            window.fill(min(policy.required_valid - valid, policy.max_attempts - len(verdicts)),
+                        lambda: time.monotonic() - started <= policy.max_attempts * 65)
+            if not window:
+                break
+            item = await window.next()
+            trials.append(item)
+            verdicts.append(TrialVerdict.model_validate(item["verdict"]))
+            if "replay_schema_incompatible" in verdicts[-1].reasons:
+                break
     result = aggregate(verdicts, policy)
     return {"scenario_id":scenario.id,"schedule":scenario.model_dump(mode="json"),
             "result":result.model_dump(mode="json"), "trials":trials}

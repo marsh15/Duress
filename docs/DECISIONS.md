@@ -653,3 +653,13 @@ Considered and not changed:
 - Three or more stop signals in quick succession can still interrupt cleanup and leave a work directory. The application is stopped in every case; the guide says to send the signal once.
 - An application ended by SIGTERM instead of exiting 0 stays INCONCLUSIVE, as target contract C.1 requires. The external guide now says so and shows how to start uvicorn.
 - API quotas are charged before an artifact is looked up. This order is tested and keeps unknown ids from being free to probe.
+
+### D-RELEASE-13 — Overlapping trials (December 2026)
+
+A trial takes about a second, and the deliveries account for under a tenth of it; the rest is process start and drain. Trials already have their own process group, port, database, secret and provider namespace, so `operations.py` now keeps up to four in flight for bundled targets.
+
+- Results are read in start order and only trials a serial loop would also need are started, so the trials, their order and their count do not change. `verify-fix` still stops at the first matching failure; the trials behind it are cancelled and clean up before the operation returns.
+- After an unconfirmed kill no further trial starts, and the ones in flight are cancelled before the sweep. A serial run would not have started those.
+- Trials now share the machine's cores while they run. Rendezvous scenarios are unaffected because the provider controls the interleaving. Black-box rates describe the machine and its load, as before; set `DURESS_TRIAL_CONCURRENCY=1` to measure them on an otherwise idle machine.
+- Hosted instances, external projects and staging targets stay serial by default.
+- No trust-core file changed. External DNA records the package's source hash and must be recreated, as after any source change.
