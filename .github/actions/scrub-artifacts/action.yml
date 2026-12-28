@@ -1,0 +1,26 @@
+name: Scrub artifacts
+description: Blank any artifact that contains the runtime database credentials, and fail if one did.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        python - <<'PY'
+        import os
+        from pathlib import Path
+        from urllib.parse import unquote, urlsplit
+
+        dsn = os.environ.get("DURESS_TICKETING_DB", "")
+        parsed = urlsplit(dsn)
+        credentials = {value.encode("utf-8") for value in
+                       (dsn, unquote(parsed.password or "")) if value}
+        directory = Path(os.environ["RUNNER_TEMP"]) / "productization-artifacts"
+        suppressed = 0
+        for path in directory.rglob("*") if directory.exists() else ():
+            if path.is_file() and any(secret in path.read_bytes() for secret in credentials):
+                path.write_text('{"artifact_status":"suppressed_runtime_credentials"}\n', encoding="utf-8")
+                suppressed += 1
+        if suppressed:
+            print(f"Suppressed {suppressed} credential-bearing artifact file(s).")
+            raise SystemExit("runtime database credentials were found in acceptance artifacts")
+        PY
